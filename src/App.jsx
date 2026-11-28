@@ -238,7 +238,7 @@ export default function App() {
       })
       .catch(e => console.warn('Spotlight new arrivals error:', e));
 
-    fetchMostPopularDecants(12)
+    fetchMostPopularDecants(16)
       .then(items => {
         setSpotlightDecants(items || []);
       })
