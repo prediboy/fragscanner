@@ -141,20 +141,23 @@ export default function PowerFragranceCard({
     const bTester = activeQuotes.find(q => q.type === 'tester');
     const bPartial = activeQuotes.find(q => q.type === 'partial');
 
-    // Priority 1: Best price per ml in 8-12ml sweet-spot
-    const targetRangeDecants = activeQuotes.filter(q => q.type === 'decant' && q.isTargetRange && q.pricePerMl);
-    let bDecant = null;
-    if (targetRangeDecants.length > 0) {
-      targetRangeDecants.sort((a, b) => a.pricePerMl - b.pricePerMl);
-      bDecant = targetRangeDecants[0];
-    } else {
-      const allDecantsWithRate = activeQuotes.filter(q => q.type === 'decant' && q.pricePerMl);
-      if (allDecantsWithRate.length > 0) {
-        allDecantsWithRate.sort((a, b) => a.pricePerMl - b.pricePerMl);
-        bDecant = allDecantsWithRate[0];
-      } else {
-        bDecant = activeQuotes.find(q => q.type === 'decant');
+    // Decant quote resolution respecting selectedDecantSizes if active in filter
+    let eligibleDecants = activeQuotes.filter(q => q.type === 'decant');
+    if (Array.isArray(selectedDecantSizes) && selectedDecantSizes.length > 0) {
+      const targetSizes = selectedDecantSizes.map(s => s.toLowerCase().trim());
+      const filteredBySizes = eligibleDecants.filter(q => {
+        const sz = (q.sizeLabel || '').toLowerCase().trim();
+        return targetSizes.includes(sz);
+      });
+      if (filteredBySizes.length > 0) {
+        eligibleDecants = filteredBySizes;
       }
+    }
+
+    let bDecant = null;
+    if (eligibleDecants.length > 0) {
+      eligibleDecants.sort((a, b) => a.price - b.price);
+      bDecant = eligibleDecants[0];
     }
 
     return {
@@ -165,55 +168,9 @@ export default function PowerFragranceCard({
       lowestPartial: bPartial,
       lowestDecant: bDecant
     };
-  }, [f, selectedSeller, isSpecificSeller]);
+  }, [f, selectedSeller, isSpecificSeller, selectedDecantSizes]);
 
-  // Aggregate all unique decant sizes available across sellers for this fragrance
-  const availableDecantSizes = useMemo(() => {
-    const sizeMap = {};
-    if (Array.isArray(f?.community_decants)) {
-      f.community_decants.forEach(d => {
-        if (d.sizes && typeof d.sizes === 'object') {
-          Object.entries(d.sizes).forEach(([sz, price]) => {
-            const p = Number(price);
-            if (p > 0) {
-              const clean = sz.toLowerCase().trim();
-              if (isSpecificSeller && d.seller_id !== selectedSeller) return;
-              if (!sizeMap[clean]) {
-                sizeMap[clean] = {
-                  key: clean,
-                  label: sz,
-                  lowestPrice: p,
-                  lowestSeller: d.seller_name,
-                  lowestSellerId: d.seller_id,
-                  whatsapp: d.whatsapp,
-                  allSellers: []
-                };
-              }
-              if (p < sizeMap[clean].lowestPrice) {
-                sizeMap[clean].lowestPrice = p;
-                sizeMap[clean].lowestSeller = d.seller_name;
-                sizeMap[clean].lowestSellerId = d.seller_id;
-                sizeMap[clean].whatsapp = d.whatsapp;
-              }
-              sizeMap[clean].allSellers.push({
-                seller_id: d.seller_id,
-                seller_name: d.seller_name,
-                price: p,
-                whatsapp: d.whatsapp
-              });
-            }
-          });
-        }
-      });
-    }
 
-    const order = ['2ml', '3ml', '4ml', '5ml', '7.5ml', '8ml', '10ml', '20ml', '30ml'];
-    return Object.values(sizeMap).sort((a, b) => {
-      const idxA = order.indexOf(a.key);
-      const idxB = order.indexOf(b.key);
-      return (idxA !== -1 ? idxA : 99) - (idxB !== -1 ? idxB : 99);
-    });
-  }, [f, isSpecificSeller, selectedSeller]);
 
   // Determine active quotes based on seller filter
   const relevantQuotes = isSpecificSeller ? currentSellerQuotes : allQuotes;
@@ -253,77 +210,42 @@ export default function PowerFragranceCard({
     return availableFormatTabs[0]?.id || 'retail';
   });
 
-  // Active size selected on the card when in decant mode
-  const [selectedSizeKey, setSelectedSizeKey] = useState(null);
-
-  // If user filtered by specific decant sizes in sidebar (e.g. ['5ml']), auto-select that size
-  useEffect(() => {
-    if (Array.isArray(selectedDecantSizes) && selectedDecantSizes.length > 0) {
-      const match = availableDecantSizes.find(sz => selectedDecantSizes.includes(sz.key));
-      if (match) {
-        setSelectedSizeKey(match.key);
-      }
-    }
-  }, [selectedDecantSizes, availableDecantSizes]);
-
-  // Only sync cardFormat when the parent's filter format explicitly changes, or if current selection is invalid
-  useEffect(() => {
-    if (prevActiveFormatsKeyRef.current !== activeFormatsKey) {
-      prevActiveFormatsKeyRef.current = activeFormatsKey;
-      if (activeFormats.length === 1 && availableFormatTabs.some(t => t.id === activeFormats[0])) {
-        setCardFormat(activeFormats[0]);
-        return;
-      }
-    }
-    if (!availableFormatTabs.some(t => t.id === cardFormat) && availableFormatTabs.length > 0) {
-      setCardFormat(availableFormatTabs[0].id);
-    }
-  }, [activeFormatsKey, availableFormatTabs, cardFormat, activeFormats]);
-
   // Filter quotes strictly matching active card format for display and Compare Rates
   const formatQuotes = useMemo(() => {
     const base = isSpecificSeller ? currentSellerQuotes : allQuotes;
     const targetFormat = cardFormat;
-    const matching = base.filter(q => q.type === targetFormat);
+    let matching = base.filter(q => q.type === targetFormat);
+
+    // If decant format and user selected decant sizes in sidebar filter, strictly respect them!
+    if (targetFormat === 'decant' && Array.isArray(selectedDecantSizes) && selectedDecantSizes.length > 0) {
+      const targetSizes = selectedDecantSizes.map(s => s.toLowerCase().trim());
+      const filtered = matching.filter(q => {
+        const sz = (q.sizeLabel || '').toLowerCase().trim();
+        return targetSizes.includes(sz);
+      });
+      if (filtered.length > 0) {
+        matching = filtered;
+      }
+    }
+
     const quotes = (matching.length > 0 ? matching : base).slice();
 
     if (targetFormat === 'decant') {
-      quotes.sort((a, b) => (a.pricePerMl || a.price) - (b.pricePerMl || b.price));
+      quotes.sort((a, b) => a.price - b.price);
     } else {
       quotes.sort((a, b) => a.price - b.price);
     }
     return quotes;
-  }, [allQuotes, currentSellerQuotes, cardFormat, isSpecificSeller]);
+  }, [allQuotes, currentSellerQuotes, cardFormat, isSpecificSeller, selectedDecantSizes]);
 
   const activeTab = availableFormatTabs.find(t => t.id === cardFormat) || availableFormatTabs[0];
-  const primaryQuote = activeTab?.quote || formatQuotes[0] || lowestRetail;
-
-  // If in decant mode and user tapped a specific size chip, resolve active size quote
-  const activeDecantSizeObj = useMemo(() => {
-    if (cardFormat !== 'decant' || availableDecantSizes.length === 0) return null;
-    if (selectedSizeKey) {
-      const found = availableDecantSizes.find(s => s.key === selectedSizeKey);
-      if (found) return found;
-    }
-    return availableDecantSizes[0];
-  }, [cardFormat, availableDecantSizes, selectedSizeKey]);
+  const primaryQuote = quoteOverrides[cardFormat] || (cardFormat === 'decant' ? formatQuotes[0] : activeTab?.quote) || formatQuotes[0] || lowestRetail;
 
   const isDecantMode = cardFormat === 'decant';
-  const displayPrice = isDecantMode && activeDecantSizeObj
-    ? activeDecantSizeObj.lowestPrice
-    : primaryQuote?.price;
-
-  const displaySeller = isDecantMode && activeDecantSizeObj
-    ? activeDecantSizeObj.lowestSeller
-    : primaryQuote?.seller_name;
-
-  const displayLabel = isDecantMode && activeDecantSizeObj
-    ? `${activeDecantSizeObj.label} Decant`
-    : primaryQuote?.label;
-
-  const displayWhatsapp = isDecantMode && activeDecantSizeObj
-    ? activeDecantSizeObj.whatsapp
-    : primaryQuote?.whatsapp;
+  const displayPrice = primaryQuote?.price;
+  const displaySeller = primaryQuote?.seller_name;
+  const displayLabel = primaryQuote?.label;
+  const displayWhatsapp = primaryQuote?.whatsapp;
 
   const bottleDisplaySize = primaryQuote?.label
     ? primaryQuote.label.replace(' Retail Bottle', ' Bottle')
@@ -348,20 +270,29 @@ export default function PowerFragranceCard({
   const whatsappUrl = getWhatsAppUrl(displayWhatsapp || f.community_whatsapp, whatsappMessage);
 
   const handleAddToCart = () => {
-    if (!onAddToCart) return;
-    const currentSize = activeDecantSizeObj || availableDecantSizes[0];
+    if (!onAddToCart || !primaryQuote) return;
+    const sameSizeSellers = formatQuotes
+      .filter(q => q.sizeLabel === primaryQuote.sizeLabel)
+      .map(q => ({
+        seller_id: q.seller_id,
+        seller_name: q.seller_name,
+        price: q.price,
+        whatsapp: q.whatsapp
+      }));
+
     onAddToCart({
-      id: `${f.id}_${currentSize?.key || 'decant'}`,
+      id: `${f.id}_${primaryQuote.sizeLabel || 'decant'}`,
       fragranceId: f.id,
       fragranceName: f.name,
       brand: f.brand,
       image: bottleImg,
-      size: currentSize?.label || '5ml Decant',
-      price: currentSize?.lowestPrice || primaryQuote.price,
-      sellerId: currentSize?.lowestSellerId || currentSize?.allSellers?.[0]?.seller_id || primaryQuote.seller_id,
-      sellerName: currentSize?.lowestSeller || primaryQuote.seller_name,
-      whatsapp: currentSize?.whatsapp || primaryQuote.whatsapp,
-      availableSellers: currentSize?.allSellers || [{
+      size: primaryQuote.label || 'Decant',
+      price: primaryQuote.price,
+      pricePerMl: primaryQuote.pricePerMl,
+      sellerId: primaryQuote.seller_id,
+      sellerName: primaryQuote.seller_name,
+      whatsapp: primaryQuote.whatsapp,
+      availableSellers: sameSizeSellers.length > 0 ? sameSizeSellers : [{
         seller_id: primaryQuote.seller_id,
         seller_name: primaryQuote.seller_name,
         price: primaryQuote.price,
@@ -514,34 +445,6 @@ export default function PowerFragranceCard({
             </div>
           </div>
 
-          {/* DECANT QUICK SIZE CHIPS (Directly on the card when in Decant mode) */}
-          {isDecantMode && availableDecantSizes.length > 0 && (
-            <div className="pt-1 space-y-1">
-              <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 font-semibold">
-                <span>Select Decant Size:</span>
-                <span>{availableDecantSizes.length} sizes available</span>
-              </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                {availableDecantSizes.map(sz => {
-                  const isSzActive = (selectedSizeKey ? selectedSizeKey === sz.key : (activeDecantSizeObj?.key === sz.key));
-                  return (
-                    <button
-                      key={sz.key}
-                      type="button"
-                      onClick={() => setSelectedSizeKey(sz.key)}
-                      className={`px-2 py-0.5 rounded-lg text-[10px] font-mono shrink-0 transition-all cursor-pointer border ${
-                        isSzActive
-                          ? 'bg-purple-600 text-white border-purple-600 font-bold shadow-2xs'
-                          : 'bg-purple-500/5 hover:bg-purple-500/10 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 border-purple-500/20'
-                      }`}
-                    >
-                      {sz.label} · ₹{sz.lowestPrice}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -618,81 +521,143 @@ export default function PowerFragranceCard({
           )
         )}
 
-        {/* Light Sub-Toolbar: Compare Rates & Notes */}
-        <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-          <button
-            type="button"
-            onClick={() => {
-              if (!isExpanded && f) {
-                logFragranceCardClick({
-                  fragranceName: f.name,
-                  brand: f.brand,
-                  price: primaryQuote.price,
-                  format: primaryQuote.type
-                });
-              }
-              onToggleExpand && onToggleExpand(f.id);
-            }}
-            className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition-colors flex items-center gap-1 cursor-pointer"
-          >
-            <span>Compare {formatQuotes.length} quotes</span>
-            {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-          </button>
+        {/* Compare Quotes & Sub-Toolbar */}
+        {isDecantMode ? (
+          <div className="space-y-1.5 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (!isExpanded && f) {
+                  logFragranceCardClick({
+                    fragranceName: f.name,
+                    brand: f.brand,
+                    price: primaryQuote.price,
+                    format: primaryQuote.type
+                  });
+                }
+                onToggleExpand && onToggleExpand(f.id);
+              }}
+              className="w-full py-2 px-3 rounded-xl bg-purple-50 hover:bg-purple-100/90 dark:bg-purple-950/40 dark:hover:bg-purple-900/50 border border-purple-200/90 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 font-mono text-xs font-semibold flex items-center justify-between transition-all cursor-pointer shadow-2xs group"
+            >
+              <span className="flex items-center gap-1.5 min-w-0">
+                <FlaskConical className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0 group-hover:scale-110 transition-transform" />
+                <span className="whitespace-nowrap">Compare {formatQuotes.length} Decant Quotes</span>
+                {Array.isArray(selectedDecantSizes) && selectedDecantSizes.length > 0 && (
+                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-purple-200/80 dark:bg-purple-800/60 text-purple-900 dark:text-purple-100 font-bold shrink-0">
+                    {selectedDecantSizes.join(', ')}
+                  </span>
+                )}
+              </span>
+              <span className="text-[11px] font-medium flex items-center gap-1 text-purple-600 dark:text-purple-400 shrink-0">
+                <span>{isExpanded ? 'Hide' : 'Rates'}</span>
+                {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => onSelect && onSelect(f)}
-            className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition-colors flex items-center gap-1 cursor-pointer"
-          >
-            <span>Notes & Review →</span>
-          </button>
-        </div>
+            <div className="flex items-center justify-between text-xs px-0.5">
+              <span className="text-[10px] text-slate-400 font-mono">
+                {formatQuotes.length > 1 ? `${formatQuotes.length} seller options` : 'Best verified rate'}
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelect && onSelect(f)}
+                className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                <span>Notes & Review →</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                if (!isExpanded && f) {
+                  logFragranceCardClick({
+                    fragranceName: f.name,
+                    brand: f.brand,
+                    price: primaryQuote.price,
+                    format: primaryQuote.type
+                  });
+                }
+                onToggleExpand && onToggleExpand(f.id);
+              }}
+              className="py-1 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200/70 dark:bg-slate-800/60 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-[11px] font-mono text-slate-700 dark:text-zinc-300 transition-all flex items-center gap-1.5 cursor-pointer"
+            >
+              <Package className="w-3.5 h-3.5 text-slate-500" />
+              <span>Compare {formatQuotes.length} quotes</span>
+              {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelect && onSelect(f)}
+              className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 transition-colors flex items-center gap-1 cursor-pointer"
+            >
+              <span>Notes & Review →</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Expanded Direct Quotes Drawer */}
       {isExpanded && (
         <div className="mt-2 pt-2 border-t border-slate-200 dark:border-[#232738] space-y-1.5 bg-slate-50 dark:bg-[#0E1017] p-2.5 rounded-xl animate-in fade-in duration-150">
           <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-400 dark:text-zinc-500 font-semibold">
-            <span>Direct Quotes ({formatQuotes.length})</span>
+            <span>
+              {isDecantMode ? 'Decant Quotes' : 'Direct Quotes'} ({formatQuotes.length})
+            </span>
             <span>Ranked by Price ↑</span>
           </div>
 
-          <div className="space-y-1 max-h-52 overflow-y-auto pr-0.5">
+          <div className="space-y-1 max-h-56 overflow-y-auto pr-0.5">
             {formatQuotes.map((q, qIdx) => {
-              const isSelected = primaryQuote.seller_id === q.seller_id && primaryQuote.price === q.price;
+              const isSelected = primaryQuote.seller_id === q.seller_id && primaryQuote.price === q.price && primaryQuote.label === q.label;
 
               return (
                 <div 
                   key={qIdx}
                   onClick={() => setQuoteOverrides(prev => ({ ...prev, [q.type]: q }))}
-                  className={`p-2 rounded-lg cursor-pointer transition-all flex items-center justify-between text-xs ${
+                  className={`p-2 rounded-xl cursor-pointer transition-all flex items-center justify-between text-xs border ${
                     isSelected
-                      ? 'bg-white dark:bg-[#1C202F] border border-slate-300 dark:border-[#383E54] shadow-2xs'
-                      : 'hover:bg-white/60 dark:hover:bg-[#161822] border border-transparent'
+                      ? (isDecantMode
+                          ? 'bg-purple-50/90 dark:bg-[#201530] border-purple-300 dark:border-purple-700/70 shadow-2xs'
+                          : 'bg-white dark:bg-[#1C202F] border-slate-300 dark:border-[#383E54] shadow-2xs')
+                      : 'hover:bg-white/60 dark:hover:bg-[#161822] border-transparent'
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0 pr-1">
                     <span className={`w-4 h-4 rounded-full ${
                       isSelected
-                        ? 'bg-slate-900 dark:bg-zinc-100 text-white dark:text-slate-900 font-bold'
+                        ? (isDecantMode ? 'bg-purple-600 text-white font-bold' : 'bg-slate-900 dark:bg-zinc-100 text-white dark:text-slate-900 font-bold')
                         : 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'
                     } text-[9px] font-mono flex items-center justify-center shrink-0`}>
                       {isSelected ? <Check className="w-2.5 h-2.5" /> : qIdx + 1}
                     </span>
                     <div className="min-w-0">
-                      <div className="font-semibold text-[11px] text-slate-900 dark:text-zinc-200 truncate">
-                        {q.seller_name}
+                      <div className="flex items-center gap-1.5 font-semibold text-[11px] text-slate-900 dark:text-zinc-200 truncate">
+                        <span>{q.seller_name}</span>
+                        {q.sizeLabel && (
+                          <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 shrink-0">
+                            {q.sizeLabel}
+                          </span>
+                        )}
                       </div>
                       <div className="text-[10px] text-slate-500 dark:text-zinc-400 truncate">
-                        {q.label} • {q.dispatch}
+                        {q.label} • {q.dispatch || '24-48 hrs'}
                       </div>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <span className="font-mono text-xs font-bold text-slate-900 dark:text-zinc-100">
+                    <div className="font-mono text-xs font-bold text-slate-900 dark:text-zinc-100">
                       ₹{q.price.toLocaleString()}
-                    </span>
+                    </div>
+                    {q.pricePerMl && (
+                      <div className="text-[10px] font-mono text-purple-600 dark:text-purple-400">
+                        ₹{q.pricePerMl}/ml
+                      </div>
+                    )}
                   </div>
                 </div>
               );
