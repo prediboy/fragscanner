@@ -132,7 +132,7 @@ export default function MarketPulseBar({
 
       </div>
 
-      {/* Unified Minimal Segmented Filter Bar: Curated Highlights, Here for Decants, Price Drop, New Arrivals */}
+      {/* Unified Minimal Segmented Filter Bar: Curated Highlights, Show Decants Only, Price Drop, New Arrivals */}
       <div className="bg-slate-100 dark:bg-[#12141C] p-1 rounded-2xl border border-slate-200/80 dark:border-[#232738] flex items-center gap-1 overflow-x-auto hide-scrollbar text-xs font-mono shadow-2xs w-full max-w-full">
         
         {/* 1. Curated Highlights */}
@@ -150,7 +150,7 @@ export default function MarketPulseBar({
           <span>Curated Highlights</span>
         </button>
 
-        {/* 2. Here for Decants */}
+        {/* 2. Show Decants Only */}
         <button
           onClick={() => {
             setQuickFilterTab('decants');
@@ -163,7 +163,7 @@ export default function MarketPulseBar({
           }`}
         >
           <FlaskConical className="w-3.5 h-3.5" />
-          <span>Here for Decants ({counts.decants || 808})</span>
+          <span>Show Decants Only ({counts.decants || 808})</span>
         </button>
 
         {/* 3. Price Drop */}
