@@ -233,10 +233,19 @@ export default function PowerFilterSidebar({
         </span>
         <select
           value={selectedSeller}
-          onChange={(e) => setFilterState(prev => ({ ...prev, selectedSeller: e.target.value }))}
+          onChange={(e) => {
+            const nextSeller = e.target.value;
+            setFilterState(prev => {
+              const isDecantOnly = nextSeller === 'iram_perfume' || nextSeller === 'rp_decants';
+              const nextFormats = isDecantOnly && (!prev.formats || prev.formats.length === 0 || (prev.formats.length === 1 && prev.formats[0] === 'retail'))
+                ? ['decant']
+                : prev.formats;
+              return { ...prev, selectedSeller: nextSeller, formats: nextFormats };
+            });
+          }}
           className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2 text-xs text-slate-800 dark:text-slate-200 font-mono focus:border-cyan-400 focus:outline-none"
         >
-          <option value="all">All 12 Verified Sellers</option>
+          <option value="all">All 13 Verified Sellers</option>
           {sellers.map(s => (
             <option key={s.id} value={s.id}>
               {s.name} {s.count ? `(${s.count})` : ''}

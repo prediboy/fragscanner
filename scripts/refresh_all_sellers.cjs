@@ -2512,7 +2512,7 @@ async function runMasterRefresh() {
       added_date: n.new_arrival_date || n.price_date,
       added_timestamp: n.new_arrival_timestamp || n.price_updated_at || null
     })),
-    sellers_active: 12,
+    sellers_active: 13,
     seller_breakdown: {
       second_theory: { name: "Second Theory", bottles: stats.second_theory, type: "Full Bottles" },
       fragfever: { name: "FragFever", bottles: stats.fragfever, type: "Full Bottles" },
@@ -2525,7 +2525,8 @@ async function runMasterRefresh() {
       bluewings: { name: "Blue Wings Fragrances", bottles: stats.bluewings_bottles, decants: stats.bluewings_decants, type: "Dual" },
       whiffculture: { name: "Whiff Culture", bottles: stats.whiffculture_bottles, decants: stats.whiffculture_decants, type: "Dual" },
       aar_fragrances: { name: "AAR Fragrances", bottles: fragrances.filter(f => (f.community_sellers || []).some(s => s.seller_id === 'aar_fragrances')).length, type: "Full Bottles" },
-      scentverse: { name: "ScentVerse", bottles: stats.scentverse_bottles, decants: stats.scentverse_decants, type: "Dual" }
+      scentverse: { name: "ScentVerse", bottles: stats.scentverse_bottles, decants: stats.scentverse_decants, type: "Dual" },
+      iram_perfume: { name: "IRAM Perfume", decants: stats.iram_perfume_decants, type: "Decants (3-30ml)" }
     }
   };
   try {
@@ -2561,7 +2562,8 @@ async function runMasterRefresh() {
         bluewings: (stats.bluewings_bottles || 0) + (stats.bluewings_decants || 0),
         whiffculture: (stats.whiffculture_bottles || 0) + (stats.whiffculture_decants || 0),
         aar_fragrances: fragrances.filter(f => (f.community_sellers || []).some(s => s.seller_id === 'aar_fragrances') || (f.community_decants || []).some(d => d.seller_id === 'aar_fragrances')).length,
-        scentverse: (stats.scentverse_bottles || 0) + (stats.scentverse_decants || 0)
+        scentverse: (stats.scentverse_bottles || 0) + (stats.scentverse_decants || 0),
+        iram_perfume: stats.iram_perfume_decants || 0
       },
       updated_at: new Date().toISOString()
     }], { onConflict: 'id' });

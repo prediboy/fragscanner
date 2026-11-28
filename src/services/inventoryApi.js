@@ -204,8 +204,11 @@ export async function fetchInventoryPage({
       } else if (dealsOnly === 'new') {
         query = query.eq('is_new_arrival', true).eq('in_seller_stock', true).gt('community_price', 0);
       } else {
+        const isDecantOnlySeller = seller === 'iram_perfume' || seller === 'rp_decants';
         // 1. Format Filtering
-        if (formats.length === 1 && formats[0] === 'retail') {
+        if (isDecantOnlySeller) {
+          query = query.eq('has_decants', true).gt('lowest_decant_price', 0);
+        } else if (formats.length === 1 && formats[0] === 'retail') {
           query = query.eq('in_seller_stock', true).gt('community_price', 0);
         } else if (formats.length === 1 && formats[0] === 'decant') {
           query = query.eq('has_decants', true).gt('lowest_decant_price', 0);
@@ -220,7 +223,8 @@ export async function fetchInventoryPage({
 
       // 2. Seller Isolation
       if (seller && seller !== 'all') {
-        if (formats.length === 1 && formats[0] === 'decant') {
+        const isDecantOnlySeller = seller === 'iram_perfume' || seller === 'rp_decants';
+        if (isDecantOnlySeller || (formats.length === 1 && formats[0] === 'decant')) {
           query = query.filter('community_decants', 'cs', JSON.stringify([{ seller_id: seller }]));
         } else if (formats.length === 1 && (formats[0] === 'retail' || formats[0] === 'tester' || formats[0] === 'partial')) {
           query = query.filter('community_sellers', 'cs', JSON.stringify([{ seller_id: seller }]));
