@@ -20,7 +20,7 @@ export default function CuratedSpotlightHub({
   selectedFormats = ['retail'],
   onAddToCart
 }) {
-  // 1. Here for Decants (Top curated decants with verified community sellers)
+  // 1. Show Decants Only (Top curated decants with verified community sellers)
   const topDecants = useMemo(() => {
     if (customDecants && customDecants.length > 0) {
       return customDecants.slice(0, 6);
@@ -92,7 +92,7 @@ export default function CuratedSpotlightHub({
   return (
     <div className="space-y-8 animate-in fade-in duration-200 w-full max-w-full min-w-0">
       
-      {/* SHELF 1: HERE FOR DECANTS */}
+      {/* SHELF 1: SHOW DECANTS ONLY */}
       {topDecants.length > 0 && (
         <section className="space-y-3.5 w-full max-w-full min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -103,7 +103,7 @@ export default function CuratedSpotlightHub({
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-heading font-bold text-base text-slate-900 dark:text-zinc-100">
-                    Here for Decants
+                    Show Decants Only
                   </h3>
                   <span className="text-xs font-mono font-semibold text-purple-700 dark:text-purple-300 bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
                     Decant Discoveries

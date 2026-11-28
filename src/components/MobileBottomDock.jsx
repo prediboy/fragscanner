@@ -39,7 +39,7 @@ export default function MobileBottomDock({
           <span className="text-[10px] font-mono font-medium mt-0.5">Highlights</span>
         </button>
 
-        {/* 2. Here for Decants */}
+        {/* 2. Show Decants Only */}
         <button
           type="button"
           onClick={() => {
