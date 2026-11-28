@@ -23,7 +23,7 @@ export default function MobileBottomDock({
     >
       <div className="max-w-md mx-auto px-2 py-1.5 flex items-center justify-around">
         
-        {/* 1. Highlights / Home */}
+        {/* 1. Show Full Bottles & Testers / Home */}
         <button
           type="button"
           onClick={onResetFilters}
@@ -36,7 +36,7 @@ export default function MobileBottomDock({
           <div className="relative">
             <Sparkles className={`w-4 h-4 ${isCuratedActive ? 'text-amber-500 fill-amber-500/20' : ''}`} />
           </div>
-          <span className="text-[10px] font-mono font-medium mt-0.5">Highlights</span>
+          <span className="text-[10px] font-mono font-medium mt-0.5">Bottles</span>
         </button>
 
         {/* 2. Show Decants Only */}
@@ -45,7 +45,8 @@ export default function MobileBottomDock({
           onClick={() => {
             setFilterState(prev => ({
               ...prev,
-              formats: isDecantsActive ? ['retail'] : ['decant'],
+              formats: isDecantsActive ? ['retail', 'tester'] : ['decant'],
+              decantSizes: isDecantsActive ? [] : ['8ml', '10ml'],
               dealsOnly: null
             }));
           }}
@@ -69,6 +70,8 @@ export default function MobileBottomDock({
           onClick={() => {
             setFilterState(prev => ({
               ...prev,
+              formats: ['retail', 'tester'],
+              decantSizes: [],
               dealsOnly: prev.dealsOnly === 'drops' ? null : 'drops'
             }));
           }}

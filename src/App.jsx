@@ -109,7 +109,7 @@ export default function App() {
       const dealsParam = new URLSearchParams(window.location.search).get('deals');
       const formatParam = new URLSearchParams(window.location.search).get('format');
       return {
-        formats: formatParam ? [formatParam] : ['retail'],
+        formats: formatParam ? [formatParam] : ['retail', 'tester'],
         decantSizes: [],
         maxBudget: 15000,
         selectedSeller: 'all',
@@ -121,7 +121,7 @@ export default function App() {
       };
     } catch {
       return {
-        formats: ['retail'],
+        formats: ['retail', 'tester'],
         decantSizes: [],
         maxBudget: 15000,
         selectedSeller: 'all',
@@ -324,7 +324,7 @@ export default function App() {
     setShowFullCatalog(false);
     setCurrentPage(1);
     setFilterState({
-      formats: ['retail'],
+      formats: ['retail', 'tester'],
       decantSizes: [],
       maxBudget: 15000,
       selectedSeller: 'all',
@@ -343,7 +343,7 @@ export default function App() {
     if (filterState.dealsOnly || filterState.selectedDna || filterState.selectedVibe || filterState.maxBudget < 15000) return false;
 
     // Both Full Bottles Mode (default) and Show Decants Only Mode open in Curated Highlights
-    const isBottleMode = (filterState.formats.length === 1 && filterState.formats[0] === 'retail') || filterState.formats.length === 0;
+    const isBottleMode = !filterState.formats.includes('decant');
     const isDecantMode = filterState.formats.length === 1 && filterState.formats[0] === 'decant';
 
     return isBottleMode || isDecantMode;
@@ -579,7 +579,7 @@ export default function App() {
                   onClick={resetAllFilters}
                   className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-slate-950 font-mono text-xs font-medium transition-all shadow-xs cursor-pointer"
                 >
-                  Back to Curated Highlights
+                  {filterState.formats.length === 1 && filterState.formats[0] === 'decant' ? 'Back to Decants' : 'Back to Full Bottles and Testers'}
                 </button>
               </div>
             ) : (

@@ -377,38 +377,40 @@ export default function MobileFilterDrawer({
           </div>
 
           {/* Deals & Trending Highlight */}
-          <div className="mt-4 space-y-1.5">
-            <span className="text-[10px] font-mono uppercase font-bold text-slate-400 tracking-wider block">
-              Special Lenses
-            </span>
-            <div className="flex items-center gap-2 text-xs font-mono">
-              <button
-                type="button"
-                onClick={() => setFilterState(prev => ({ ...prev, dealsOnly: prev.dealsOnly === 'drops' ? null : 'drops' }))}
-                className={`flex-1 p-2.5 rounded-xl border flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
-                  dealsOnly === 'drops'
-                    ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-zinc-950 border-emerald-600 font-medium shadow-sm'
-                    : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
-                }`}
-              >
-                <TrendingDown className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Price Drops ({counts.drops ?? 0})</span>
-              </button>
+          {!(formats.length === 1 && formats[0] === 'decant') && (
+            <div className="mt-4 space-y-1.5">
+              <span className="text-[10px] font-mono uppercase font-bold text-slate-400 tracking-wider block">
+                Special Lenses
+              </span>
+              <div className="flex items-center gap-2 text-xs font-mono">
+                <button
+                  type="button"
+                  onClick={() => setFilterState(prev => ({ ...prev, dealsOnly: prev.dealsOnly === 'drops' ? null : 'drops' }))}
+                  className={`flex-1 p-2.5 rounded-xl border flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
+                    dealsOnly === 'drops'
+                      ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-zinc-950 border-emerald-600 font-medium shadow-sm'
+                      : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  <TrendingDown className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Price Drops ({counts.drops ?? 0})</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setFilterState(prev => ({ ...prev, dealsOnly: prev.dealsOnly === 'new' ? null : 'new' }))}
-                className={`flex-1 p-2.5 rounded-xl border flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
-                  dealsOnly === 'new'
-                    ? 'bg-amber-500 text-white border-amber-500 font-medium shadow-sm'
-                    : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>New Arrivals ({counts.newArrivals ?? 0})</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterState(prev => ({ ...prev, dealsOnly: prev.dealsOnly === 'new' ? null : 'new' }))}
+                  className={`flex-1 p-2.5 rounded-xl border flex items-center justify-center gap-1.5 transition-all active:scale-98 ${
+                    dealsOnly === 'new'
+                      ? 'bg-amber-500 text-white border-amber-500 font-medium shadow-sm'
+                      : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <span>New Arrivals ({counts.newArrivals ?? 0})</span>
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Sticky Confirmation Button */}

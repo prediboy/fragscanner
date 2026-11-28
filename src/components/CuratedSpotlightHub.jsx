@@ -58,12 +58,12 @@ export default function CuratedSpotlightHub({
 
     if (priceDrops && priceDrops.length > 0) {
       return [...priceDrops]
-        .filter(f => Number(f.community_price) > 0 && !isTester(f))
+        .filter(f => Number(f.community_price) > 0)
         .sort((a, b) => getDropPercentage(b) - getDropPercentage(a))
         .slice(0, 6);
     }
     return (catalog || [])
-      .filter(f => f.is_price_drop && Number(f.community_price) > 0 && !isTester(f))
+      .filter(f => f.is_price_drop && Number(f.community_price) > 0)
       .sort((a, b) => getDropPercentage(b) - getDropPercentage(a))
       .slice(0, 6);
   }, [catalog, priceDrops]);
@@ -195,7 +195,7 @@ export default function CuratedSpotlightHub({
                 </div>
 
                 <button
-                  onClick={() => onApplyFilter({ dealsOnly: 'drops', formats: ['retail'] })}
+                  onClick={() => onApplyFilter({ dealsOnly: 'drops', formats: ['retail', 'tester'] })}
                   className="text-xs font-mono font-medium text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
                 >
                   <span>View all {totalDropsCount ?? (priceDrops.length || topPriceDrops.length)} drops</span>
@@ -208,7 +208,7 @@ export default function CuratedSpotlightHub({
                   <PowerFragranceCard
                     key={`drop-${f.id}`}
                     fragrance={f}
-                    selectedFormats={['retail']}
+                    selectedFormats={['retail', 'tester']}
                     onSelect={onSelectFragrance}
                     onAddToCart={onAddToCart}
                     isExpanded={expandedCardId === f.id}
@@ -244,7 +244,7 @@ export default function CuratedSpotlightHub({
                 </div>
 
                 <button
-                  onClick={() => onApplyFilter({ dealsOnly: 'new', formats: ['retail'] })}
+                  onClick={() => onApplyFilter({ dealsOnly: 'new', formats: ['retail', 'tester'] })}
                   className="text-xs font-mono font-medium text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
                 >
                   <span>View all {totalNewArrivalsCount ?? (customNewArrivals.length || newArrivals.length)} arrivals</span>
@@ -257,7 +257,7 @@ export default function CuratedSpotlightHub({
                   <PowerFragranceCard
                     key={`new-${f.id}`}
                     fragrance={f}
-                    selectedFormats={['retail']}
+                    selectedFormats={['retail', 'tester']}
                     onSelect={onSelectFragrance}
                     onAddToCart={onAddToCart}
                     isExpanded={expandedCardId === f.id}
@@ -293,7 +293,7 @@ export default function CuratedSpotlightHub({
                 </div>
 
                 <button
-                  onClick={() => onApplyFilter({ dealsOnly: 'preferred', formats: ['retail'] })}
+                  onClick={() => onApplyFilter({ dealsOnly: 'preferred', formats: ['retail', 'tester'] })}
                   className="text-xs font-mono font-medium text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
                 >
                   <span>View all trending bottles</span>
@@ -306,7 +306,7 @@ export default function CuratedSpotlightHub({
                   <PowerFragranceCard
                     key={`popular-${f.id}`}
                     fragrance={f}
-                    selectedFormats={['retail']}
+                    selectedFormats={['retail', 'tester']}
                     onSelect={onSelectFragrance}
                     onAddToCart={onAddToCart}
                     isExpanded={expandedCardId === f.id}
