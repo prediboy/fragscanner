@@ -8,7 +8,6 @@ import FragranceDetailModal from './components/FragranceDetailModal';
 import ModalErrorBoundary from './components/ModalErrorBoundary';
 import SyncStatsModal from './components/SyncStatsModal';
 import AiConciergeModal from './components/AiConciergeModal';
-import DraggableKhushbooFab from './components/DraggableKhushbooFab';
 import CuratedSpotlightHub from './components/CuratedSpotlightHub';
 import PaginationControls from './components/PaginationControls';
 import DecantCartDrawer from './components/DecantCartDrawer';
@@ -830,9 +829,6 @@ export default function App() {
         }}
         onClearCart={() => setDecantCart([])}
       />
-
-      {/* DRAGGABLE & REPOSITIONABLE ASK KHUSHBOO ACTION PILL */}
-      <DraggableKhushbooFab onOpen={() => setIsAiModalOpen(true)} />
 
       <Analytics />
     </div>
