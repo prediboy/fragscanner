@@ -340,19 +340,17 @@ export default function App() {
     });
   };
 
-  // Determine whether we are in the default unfiltered landing state
+  // Determine whether we are in the curated landing state (Both Bottles Mode and Decants Mode open in Curated Highlights)
   const isUnfiltered = useMemo(() => {
-    const isDefaultFormat = (filterState.formats.length === 1 && filterState.formats[0] === 'retail') || filterState.formats.length === 0;
-    return !showFullCatalog &&
-      !searchQuery.trim() &&
-      filterState.selectedSeller === 'all' &&
-      filterState.selectedBrand === 'all' &&
-      (!filterState.decantSizes || filterState.decantSizes.length === 0) &&
-      !filterState.dealsOnly &&
-      !filterState.selectedDna &&
-      !filterState.selectedVibe &&
-      filterState.maxBudget >= 15000 &&
-      isDefaultFormat;
+    if (showFullCatalog || searchQuery.trim()) return false;
+    if (filterState.selectedSeller !== 'all' || (filterState.selectedBrand && filterState.selectedBrand !== 'all')) return false;
+    if (filterState.dealsOnly || filterState.selectedDna || filterState.selectedVibe || filterState.maxBudget < 15000) return false;
+
+    // Both Full Bottles Mode (default) and Show Decants Only Mode open in Curated Highlights
+    const isBottleMode = (filterState.formats.length === 1 && filterState.formats[0] === 'retail') || filterState.formats.length === 0;
+    const isDecantMode = filterState.formats.length === 1 && filterState.formats[0] === 'decant';
+
+    return isBottleMode || isDecantMode;
   }, [showFullCatalog, searchQuery, filterState]);
 
   // Debounced catalog filter telemetry (captures applied formats, budget, seller, brand, vibe, DNA, sort, tabs)
@@ -526,6 +524,8 @@ export default function App() {
                 totalNewArrivalsCount={catalogCounts.newArrivals || 17}
                 catalogCount={catalogCounts.inStock || 965}
                 selectedFormats={filterState.formats}
+                selectedDecantSizes={filterState.decantSizes}
+                isDecantMode={filterState.formats.length === 1 && filterState.formats[0] === 'decant'}
                 onAddToCart={handleAddToCart}
                 onSelectFragrance={async (selected) => {
                   setActiveFragrance(selected);
@@ -542,7 +542,7 @@ export default function App() {
                 }}
                 onApplyFilter={(newFilter) => {
                   setFilterState(prev => ({ ...prev, ...newFilter }));
-                  setShowFullCatalog(false);
+                  setShowFullCatalog(true);
                 }}
                 expandedCardId={expandedCardId}
                 onToggleExpand={(id) => setExpandedCardId(prev => prev === id ? null : id)}
