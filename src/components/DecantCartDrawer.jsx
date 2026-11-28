@@ -326,7 +326,8 @@ export default function DecantCartDrawer({
                         sellerName: s.sellerName,
                         fragranceName: `Bundle (${s.items.length} decants)`,
                         price: s.total,
-                        format: 'decant_bundle'
+                        format: 'decant_bundle',
+                        items: s.items
                       })}
                       className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
                     >
@@ -359,7 +360,8 @@ export default function DecantCartDrawer({
                           sellerName: s.sellerName,
                           fragranceName: `Decants (${s.items.length})`,
                           price: s.total,
-                          format: 'decant'
+                          format: 'decant_bundle',
+                          items: s.items
                         })}
                         className="p-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-mono text-xs flex items-center justify-between transition-colors cursor-pointer"
                       >

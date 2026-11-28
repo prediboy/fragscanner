@@ -463,7 +463,8 @@ export default function PowerFragranceCard({
                   fragranceName: f.name,
                   brand: f.brand,
                   price: displayPrice,
-                  format: 'decant'
+                  format: 'decant',
+                  size: primaryQuote.size
                 })}
                 className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-mono text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer truncate"
                 title={`Contact ${displaySeller} on WhatsApp`}
