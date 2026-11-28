@@ -537,18 +537,18 @@ export default function PowerFragranceCard({
                 }
                 onToggleExpand && onToggleExpand(f.id);
               }}
-              className="w-full py-2 px-3 rounded-xl bg-purple-50 hover:bg-purple-100/90 dark:bg-purple-950/40 dark:hover:bg-purple-900/50 border border-purple-200/90 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 font-mono text-xs font-semibold flex items-center justify-between transition-all cursor-pointer shadow-2xs group"
+              className="w-full py-2 px-3 rounded-xl bg-purple-50 hover:bg-purple-100/90 dark:bg-purple-950/40 dark:hover:bg-purple-900/50 border border-purple-200/90 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 font-mono text-xs font-semibold flex items-center justify-between gap-2 transition-all cursor-pointer shadow-2xs group"
             >
               <span className="flex items-center gap-1.5 min-w-0">
                 <FlaskConical className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0 group-hover:scale-110 transition-transform" />
-                <span className="whitespace-nowrap">Compare {formatQuotes.length} Decant Quotes</span>
+                <span className="truncate">Compare {formatQuotes.length} Quotes</span>
                 {Array.isArray(selectedDecantSizes) && selectedDecantSizes.length > 0 && (
-                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-purple-200/80 dark:bg-purple-800/60 text-purple-900 dark:text-purple-100 font-bold shrink-0">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-200/80 dark:bg-purple-800/60 text-purple-900 dark:text-purple-100 font-bold shrink-0">
                     {selectedDecantSizes.join(', ')}
                   </span>
                 )}
               </span>
-              <span className="text-[11px] font-medium flex items-center gap-1 text-purple-600 dark:text-purple-400 shrink-0">
+              <span className="text-[11px] font-medium flex items-center gap-1 text-purple-600 dark:text-purple-400 shrink-0 ml-auto">
                 <span>{isExpanded ? 'Hide' : 'Rates'}</span>
                 {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </span>

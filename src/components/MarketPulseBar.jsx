@@ -16,6 +16,7 @@ export default function MarketPulseBar({
 }) {
   const {
     formats = [],
+    decantSizes = [],
     maxBudget = 15000,
     selectedSeller = 'all',
     selectedBrand = 'all',
@@ -89,6 +90,13 @@ export default function MarketPulseBar({
         id: 'vibe',
         label: `Vibe: ${selectedVibe}`,
         onRemove: () => setFilterState(p => ({ ...p, selectedVibe: null }))
+      });
+    }
+    if (decantSizes && decantSizes.length > 0) {
+      activeChips.push({
+        id: 'decant-sizes',
+        label: `Sizes: ${decantSizes.join(', ')}`,
+        onRemove: () => setFilterState(p => ({ ...p, decantSizes: [] }))
       });
     }
   }
@@ -198,6 +206,62 @@ export default function MarketPulseBar({
           <span>New Arrivals ({counts.newArrivals ?? 0})</span>
         </button>
       </div>
+
+      {/* Immediate Decant Size Choice Bar (Appears immediately when Show Decants Only is active) */}
+      {formats.length === 1 && formats.includes('decant') && !dealsOnly && (
+        <div className="bg-purple-50/80 dark:bg-purple-950/20 p-2.5 sm:p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-2xs animate-in fade-in duration-150">
+          <div className="flex items-center gap-2">
+            <div className="w-6 h-6 rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+              <FlaskConical className="w-3.5 h-3.5" />
+            </div>
+            <div>
+              <div className="text-xs font-heading font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
+                <span>Select Decant Size</span>
+                <span className="text-[10px] font-mono text-purple-600 dark:text-purple-400 font-semibold bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
+                  Instant Filter
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
+            <button
+              onClick={() => setFilterState(prev => ({ ...prev, decantSizes: [] }))}
+              className={`px-3 py-1 rounded-xl text-xs font-mono font-medium transition-all cursor-pointer ${
+                !decantSizes || decantSizes.length === 0
+                  ? 'bg-purple-600 text-white shadow-2xs font-bold'
+                  : 'bg-white dark:bg-[#181B26] text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-[#262B3D] hover:border-purple-400'
+              }`}
+            >
+              All Sizes
+            </button>
+            {['2ml', '3ml', '5ml', '8ml', '10ml', '20ml', '30ml'].map(sz => {
+              const isSelected = Array.isArray(decantSizes) && decantSizes.includes(sz);
+              return (
+                <button
+                  key={sz}
+                  onClick={() => {
+                    setFilterState(prev => {
+                      const current = Array.isArray(prev.decantSizes) ? prev.decantSizes : [];
+                      const next = current.includes(sz)
+                        ? current.filter(x => x !== sz)
+                        : [...current, sz];
+                      return { ...prev, decantSizes: next };
+                    });
+                  }}
+                  className={`px-2.5 py-1 rounded-xl text-xs font-mono font-medium transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-purple-600 text-white shadow-2xs font-bold ring-2 ring-purple-400/50'
+                      : 'bg-white dark:bg-[#181B26] text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-[#262B3D] hover:border-purple-400'
+                  }`}
+                >
+                  {sz}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Active Dismissible Chips Row */}
       {activeChips.length > 0 && (
