@@ -1928,8 +1928,18 @@ async function runMasterRefresh() {
           const strippedName = col0.replace(new RegExp(`^${brandToUse}\\s*`, 'i'), '');
           matched = findBestMatch(brandToUse, strippedName, col5, { allowDesigner: true });
         }
-        if (!matched) {
+        if (!matched && !brandToUse) {
           matched = findBestMatch("", col0, col5, { allowDesigner: true });
+        } else if (!matched && brandToUse) {
+          // If falling back without brand prefix, strictly ensure the matched item belongs to the same brand
+          const fallbackMatch = findBestMatch("", col0, col5, { allowDesigner: true });
+          if (fallbackMatch) {
+            const fbClean = cleanStr(fallbackMatch.brand);
+            const bClean = cleanStr(brandToUse);
+            if (fbClean === bClean || (fbClean.length >= 5 && bClean.includes(fbClean)) || (bClean.length >= 5 && fbClean.includes(bClean))) {
+              matched = fallbackMatch;
+            }
+          }
         }
 
         if (matched) {
