@@ -115,13 +115,25 @@ export default function CuratedSpotlightHub({
               </div>
             </div>
 
-            <button
-              onClick={() => onApplyFilter({ formats: ['decant'], dealsOnly: null })}
-              className="text-xs font-mono font-medium text-purple-700 hover:text-purple-900 dark:text-purple-300 dark:hover:text-purple-100 hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
-            >
-              <span>View all {totalDecantsCount} decants</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-1.5 flex-wrap self-start sm:self-auto">
+              <span className="text-[11px] font-mono text-slate-400 mr-1 hidden md:inline">Quick size:</span>
+              {['2ml', '5ml', '8ml', '10ml', '30ml'].map(sz => (
+                <button
+                  key={sz}
+                  onClick={() => onApplyFilter({ formats: ['decant'], decantSizes: [sz], dealsOnly: null })}
+                  className="px-2 py-0.5 rounded-lg text-[11px] font-mono bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/20 transition-all cursor-pointer"
+                >
+                  {sz}
+                </button>
+              ))}
+              <button
+                onClick={() => onApplyFilter({ formats: ['decant'], dealsOnly: null })}
+                className="text-xs font-mono font-medium text-purple-700 hover:text-purple-900 dark:text-purple-300 dark:hover:text-purple-100 hover:underline flex items-center gap-1 cursor-pointer ml-1"
+              >
+                <span>View all {totalDecantsCount} decants</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full max-w-full min-w-0">

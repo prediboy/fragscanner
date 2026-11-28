@@ -2,7 +2,6 @@ import { supabase } from '../lib/supabaseTelemetry.js';
 
 // In-memory LRU cache to make repeat page visits 0ms instant
 const pageCache = new Map();
-const decantsDatasetCache = new Map();
 const priceTrendsCache = new Map();
 let cachedPreferred = null;
 let lastPreferredFetch = 0;
@@ -258,6 +257,18 @@ export async function fetchInventoryPage({
       if (!isDecantOnly && maxBudget < 15000) {
         query = query.lte('community_price', maxBudget);
       }
+
+      // 3b. Decant Size Isolation (Native Postgres JSON filtering)
+      const hasDecantSizeFilter = Array.isArray(decantSizes) && decantSizes.length > 0;
+      if (hasDecantSizeFilter) {
+        if (decantSizes.length === 1) {
+          const sz = decantSizes[0].toLowerCase().trim();
+          query = query.not(`decant_comparison->${sz}`, 'is', null);
+        } else {
+          const orFilter = decantSizes.map(sz => `decant_comparison->${sz.toLowerCase().trim()}.not.is.null`).join(',');
+          query = query.or(orFilter);
+        }
+      }
     } else {
       // 4. Global Semantic Search Query (Matches all tokens across available in-stock / decant catalog)
       query = query.or('in_seller_stock.eq.true,has_decants.eq.true');
@@ -289,13 +300,13 @@ export async function fetchInventoryPage({
         scored.sort((a, b) => (Number(b.item.price_change_percentage) || 0) - (Number(a.item.price_change_percentage) || 0));
       } else if (sortBy === 'price_desc') {
         if (isDecantOnly) {
-          scored.sort((a, b) => (getBestDecantRate(b.item)?.perMl || 0) - (getBestDecantRate(a.item)?.perMl || 0));
+          scored.sort((a, b) => Number(b.item.lowest_decant_price || 0) - Number(a.item.lowest_decant_price || 0));
         } else {
           scored.sort((a, b) => Number(b.item.community_price || 0) - Number(a.item.community_price || 0));
         }
       } else if (sortBy === 'price_asc') {
         if (isDecantOnly) {
-          scored.sort((a, b) => b.score !== a.score ? b.score - a.score : ((getBestDecantRate(a.item)?.perMl || 99999) - (getBestDecantRate(b.item)?.perMl || 99999)));
+          scored.sort((a, b) => b.score !== a.score ? b.score - a.score : ((Number(a.item.lowest_decant_price) || 99999) - (Number(b.item.lowest_decant_price) || 99999)));
         } else {
           scored.sort((a, b) => b.score !== a.score ? b.score - a.score : (Number(a.item.community_price || 0) - Number(b.item.community_price || 0)));
         }
@@ -310,78 +321,50 @@ export async function fetchInventoryPage({
       items = scored.slice(from, from + pageSize).map(x => x.item);
     } else {
       const hasDecantSizeFilter = Array.isArray(decantSizes) && decantSizes.length > 0;
-      if ((isDecantOnly || hasDecantSizeFilter) && (sortBy === 'price_asc' || sortBy === 'price_desc' || hasDecantSizeFilter)) {
-        // For decants, fetch or read from decantsDatasetCache and sort by price per ml
-        const decantDatasetKey = `${seller || 'all'}_${brand || 'all'}_${maxBudget}`;
-        let list;
-        const cached = decantsDatasetCache.get(decantDatasetKey);
-        if (cached && Date.now() - cached.timestamp < 300000) {
-          list = [...cached.list];
-        } else {
-          list = [];
-          for (let offset = 0; offset < 5000; offset += 1000) {
-            const { data, error } = await query.range(offset, offset + 999);
-            if (error) {
-              console.warn('Supabase decants query error:', error.message);
-              throw error;
-            }
-            if (!data || data.length === 0) break;
-            list.push(...data);
-            if (data.length < 1000) break;
-          }
-          decantsDatasetCache.set(decantDatasetKey, { list, timestamp: Date.now() });
-          list = [...list];
-        }
 
-        if (hasDecantSizeFilter) {
-          list = list.filter(item => matchesDecantSizes(item, decantSizes, seller));
-        }
-
-        if (sortBy === 'price_asc') {
-          list.sort((a, b) => (getBestDecantRate(a)?.perMl || 99999) - (getBestDecantRate(b)?.perMl || 99999));
-        } else {
-          list.sort((a, b) => (getBestDecantRate(b)?.perMl || 0) - (getBestDecantRate(a)?.perMl || 0));
-        }
-
-        totalCount = list.length;
-        const from = (page - 1) * pageSize;
-        items = list.slice(from, from + pageSize);
-      } else {
-        // For general catalog browsing, sort and paginate directly in Postgres
-        if (dealsOnly === 'drops' && sortBy !== 'price_desc' && sortBy !== 'rating') {
-          // Price Drops are strictly ordered by percentage drop (highest % drop first)
-          query = query
-            .order('price_change_percentage', { ascending: false, nullsFirst: false })
-            .order('price_change', { ascending: true, nullsFirst: false })
-            .order('price_change_date', { ascending: false, nullsFirst: false })
-            .order('price_change_time', { ascending: false, nullsFirst: false })
-            .order('price_updated_at', { ascending: false, nullsFirst: false });
-        } else if (dealsOnly === 'new' && sortBy !== 'price_desc' && sortBy !== 'rating') {
-          // New Arrivals are strictly ordered by latest arrival date
-          query = query
-            .order('new_arrival_date', { ascending: false, nullsFirst: false })
-            .order('discovered_at', { ascending: false, nullsFirst: false });
-        } else if (sortBy === 'price_desc') {
-          query = query.order('community_price', { ascending: false, nullsFirst: false });
+      // 5b. Direct Postgres Sorting and Pagination (Strictly fetches requested 24 items per page)
+      if (dealsOnly === 'drops' && sortBy !== 'price_desc' && sortBy !== 'rating') {
+        // Price Drops are strictly ordered by percentage drop (highest % drop first)
+        query = query
+          .order('price_change_percentage', { ascending: false, nullsFirst: false })
+          .order('price_change', { ascending: true, nullsFirst: false })
+          .order('price_change_date', { ascending: false, nullsFirst: false })
+          .order('price_change_time', { ascending: false, nullsFirst: false })
+          .order('price_updated_at', { ascending: false, nullsFirst: false });
+      } else if (dealsOnly === 'new' && sortBy !== 'price_desc' && sortBy !== 'rating') {
+        // New Arrivals are strictly ordered by latest arrival date
+        query = query
+          .order('new_arrival_date', { ascending: false, nullsFirst: false })
+          .order('discovered_at', { ascending: false, nullsFirst: false });
+      } else if (isDecantOnly || hasDecantSizeFilter) {
+        // Decant ordering directly via numeric lowest_decant_price column
+        if (sortBy === 'price_desc') {
+          query = query.order('lowest_decant_price', { ascending: false, nullsFirst: false });
         } else if (sortBy === 'rating') {
           query = query.order('rating_value', { ascending: false, nullsFirst: false });
         } else {
-          query = query.order('community_price', { ascending: true, nullsFirst: false });
+          query = query.order('lowest_decant_price', { ascending: true, nullsFirst: false });
         }
-
-        const from = (page - 1) * pageSize;
-        const to = from + pageSize - 1;
-        query = query.range(from, to);
-
-        const { data, count, error } = await query;
-        if (error) {
-          console.warn('Supabase query error:', error.message);
-          throw error;
-        }
-
-        items = data || [];
-        totalCount = count || items.length;
+      } else if (sortBy === 'price_desc') {
+        query = query.order('community_price', { ascending: false, nullsFirst: false });
+      } else if (sortBy === 'rating') {
+        query = query.order('rating_value', { ascending: false, nullsFirst: false });
+      } else {
+        query = query.order('community_price', { ascending: true, nullsFirst: false });
       }
+
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+      query = query.range(from, to);
+
+      const { data, count, error } = await query;
+      if (error) {
+        console.warn('Supabase query error:', error.message);
+        throw error;
+      }
+
+      items = data || [];
+      totalCount = count || items.length;
     }
 
     const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
