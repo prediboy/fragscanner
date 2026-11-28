@@ -334,19 +334,8 @@ export default function PowerFilterSidebar({
       {/* Deal Status Filters */}
       <div className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">
         <span className="text-[10px] font-mono uppercase font-bold text-slate-400 tracking-wider block">
-          Curated & Trending Velocity
+          Special Lenses
         </span>
-        <button
-          onClick={() => setFilterState(prev => ({ ...prev, dealsOnly: prev.dealsOnly === 'preferred' ? null : 'preferred' }))}
-          className={`w-full p-2 rounded-xl border flex items-center justify-center gap-1.5 transition-all text-xs font-mono mb-1.5 ${
-            dealsOnly === 'preferred'
-              ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-slate-950 font-medium border-slate-900 dark:border-zinc-100 shadow-sm'
-              : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-600'
-          }`}
-        >
-          <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500/20" />
-          <span>Most Preferred (Top 12)</span>
-        </button>
         <div className="flex items-center gap-1.5 text-xs font-mono">
           <button
             onClick={() => setFilterState(prev => ({ ...prev, dealsOnly: prev.dealsOnly === 'drops' ? null : 'drops' }))}
@@ -364,7 +353,7 @@ export default function PowerFilterSidebar({
             onClick={() => setFilterState(prev => ({ ...prev, dealsOnly: prev.dealsOnly === 'new' ? null : 'new' }))}
             className={`flex-1 p-2 rounded-xl border flex items-center justify-center gap-1.5 transition-all ${
               dealsOnly === 'new'
-                ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-slate-950 font-medium border-slate-900 dark:border-zinc-100 shadow-sm'
+                ? 'bg-amber-500 text-white font-medium border-amber-500 shadow-sm'
                 : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-600'
             }`}
           >

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, X, TrendingDown, Sparkles, Flame, Droplets, TestTube, Tag, Package } from 'lucide-react';
+import { Search, X, TrendingDown, Sparkles, FlaskConical } from 'lucide-react';
 
 export default function MarketPulseBar({
   searchQuery,
@@ -132,15 +132,15 @@ export default function MarketPulseBar({
 
       </div>
 
-      {/* Unified Minimal Segmented Filter Bar */}
+      {/* Unified Minimal Segmented Filter Bar: Curated Highlights, Here for Decants, Price Drop, New Arrivals */}
       <div className="bg-slate-100 dark:bg-[#12141C] p-1 rounded-2xl border border-slate-200/80 dark:border-[#232738] flex items-center gap-1 overflow-x-auto hide-scrollbar text-xs font-mono shadow-2xs w-full max-w-full">
         
-        {/* Toggle 1: Curated Highlights */}
+        {/* 1. Curated Highlights */}
         <button
           onClick={() => {
             onResetFilters();
           }}
-          className={`px-3 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
+          className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
             isCuratedActive
               ? 'bg-white dark:bg-[#232738] text-slate-900 dark:text-white font-bold shadow-2xs'
               : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
@@ -150,100 +150,52 @@ export default function MarketPulseBar({
           <span>Curated Highlights</span>
         </button>
 
-        {/* Toggle 2: Most Preferred */}
-        <button
-          onClick={() => {
-            setQuickFilterTab('preferred');
-            setFilterState(prev => ({ ...prev, dealsOnly: 'preferred', formats: ['retail'] }));
-          }}
-          className={`px-3 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
-            dealsOnly === 'preferred'
-              ? 'bg-white dark:bg-[#232738] text-slate-900 dark:text-white font-bold shadow-2xs'
-              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
-          }`}
-        >
-          <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500/20" />
-          <span>Most Preferred ({counts.preferred ?? 12})</span>
-        </button>
-
-        {/* Toggle 3: Price Drops */}
-        <button
-          onClick={() => {
-            setQuickFilterTab('drops');
-            setFilterState(prev => ({ ...prev, dealsOnly: 'drops', formats: ['retail'] }));
-          }}
-          className={`px-3 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
-            dealsOnly === 'drops'
-              ? 'bg-white dark:bg-[#232738] text-slate-900 dark:text-white font-bold shadow-2xs'
-              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
-          }`}
-        >
-          <TrendingDown className="w-3.5 h-3.5 text-emerald-500" />
-          <span>Price Drops ({counts.drops ?? 0})</span>
-        </button>
-
-        {/* Toggle 4: New Arrivals */}
-        <button
-          onClick={() => {
-            setQuickFilterTab('new');
-            setFilterState(prev => ({ ...prev, dealsOnly: 'new', formats: ['retail'] }));
-          }}
-          className={`px-3 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
-            dealsOnly === 'new'
-              ? 'bg-white dark:bg-[#232738] text-slate-900 dark:text-white font-bold shadow-2xs'
-              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
-          }`}
-        >
-          <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-          <span>New Arrivals ({counts.newArrivals ?? 0})</span>
-        </button>
-
-        {/* Toggle 5: Decants */}
+        {/* 2. Here for Decants */}
         <button
           onClick={() => {
             setQuickFilterTab('decants');
             setFilterState(prev => ({ ...prev, formats: ['decant'], dealsOnly: null }));
           }}
-          className={`px-3 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
+          className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
             formats.length === 1 && formats.includes('decant') && !dealsOnly
-              ? 'bg-white dark:bg-[#232738] text-slate-900 dark:text-white font-bold shadow-2xs'
+              ? 'bg-purple-600 text-white font-bold shadow-2xs'
               : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
           }`}
         >
-          <Droplets className="w-3.5 h-3.5 opacity-70" />
-          <span>Decants Ready ({counts.decants || 808})</span>
+          <FlaskConical className="w-3.5 h-3.5" />
+          <span>Here for Decants ({counts.decants || 808})</span>
         </button>
 
-        {/* Toggle 6: Testers */}
+        {/* 3. Price Drop */}
         <button
           onClick={() => {
-            setQuickFilterTab('testers');
-            setFilterState(prev => ({ ...prev, formats: ['tester'], dealsOnly: null }));
+            setQuickFilterTab('drops');
+            setFilterState(prev => ({ ...prev, dealsOnly: 'drops', formats: ['retail'] }));
           }}
-          className={`px-3 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
-            formats.length === 1 && formats.includes('tester') && !dealsOnly
-              ? 'bg-white dark:bg-[#232738] text-slate-900 dark:text-white font-bold shadow-2xs'
+          className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
+            dealsOnly === 'drops'
+              ? 'bg-emerald-600 text-white font-bold shadow-2xs'
               : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
           }`}
         >
-          <TestTube className="w-3.5 h-3.5 opacity-70" />
-          <span>Testers ({counts.testers ?? counts.tester ?? 18})</span>
+          <TrendingDown className="w-3.5 h-3.5" />
+          <span>Price Drop ({counts.drops ?? 0})</span>
         </button>
 
-        {/* Toggle 7: Partials */}
+        {/* 4. New Arrivals */}
         <button
           onClick={() => {
-            setQuickFilterTab('partials');
-            setFilterState(prev => ({ ...prev, formats: ['partial'], dealsOnly: null }));
+            setQuickFilterTab('new');
+            setFilterState(prev => ({ ...prev, dealsOnly: 'new', formats: ['retail'] }));
           }}
-          className={`px-3 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
-            formats.length === 1 && formats.includes('partial') && !dealsOnly
-              ? 'bg-white dark:bg-[#232738] text-slate-900 dark:text-white font-bold shadow-2xs'
+          className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
+            dealsOnly === 'new'
+              ? 'bg-amber-500 text-white font-bold shadow-2xs'
               : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
           }`}
         >
-          <Tag className="w-3.5 h-3.5 opacity-70" />
-          <span>Partials ({counts.partials ?? counts.partial ?? 1})</span>
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>New Arrivals ({counts.newArrivals ?? 0})</span>
         </button>
       </div>
 
