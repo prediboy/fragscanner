@@ -708,30 +708,9 @@ export async function fetchMostPopularDecants(limit = 16) {
 
   try {
     if (!supabase) return [];
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
-    // 1. Fetch recent telemetry clicks from wardrobe_logs (last 7 days)
-    const { data: logs } = await supabase
-      .from('wardrobe_logs')
-      .select('umbrella_title, liked_perfumes')
-      .in('umbrella_title', ['EVENT:card_click', 'EVENT:whatsapp_click'])
-      .gte('created_at', sevenDaysAgo)
-      .limit(500);
-
-    const clickMap = new Map();
-    (logs || []).forEach(r => {
-      if (Array.isArray(r.liked_perfumes)) {
-        r.liked_perfumes.forEach(p => {
-          const name = (p.name || '').trim().toLowerCase();
-          if (!name) return;
-          // Decant-specific leads get weighted (2x)
-          const weight = p.format && p.format.includes('decant') ? 2 : 1;
-          clickMap.set(name, (clickMap.get(name) || 0) + weight);
-        });
-      }
-    });
-
-    // 2. Fetch in-stock decant items from fragrances table
+    // Fetch in-stock decant items from fragrances table only
+    // Telemetry-based scoring happens in FragAdmin, not here
     const { data: frags } = await supabase
       .from('fragrances')
       .select('id, name, brand, rating_value, rating_count, collection, concentration, primary_season, longevity, sillage, description, accords, top_notes, middle_notes, base_notes, notes, community_price, has_decants, lowest_decant_price, in_seller_stock, community_sellers, community_decants, decant_comparison, dna_type, dna_inspiration, is_price_drop, previous_price, price_change, price_change_percentage, price_change_date, price_change_time, price_updated_at, is_new_arrival, new_arrival_date, discovered_at')
@@ -741,12 +720,11 @@ export async function fetchMostPopularDecants(limit = 16) {
 
     const scored = (frags || []).map(f => {
       const sellerCount = Array.isArray(f.community_decants) ? f.community_decants.length : 0;
-      const clicks = clickMap.get((f.name || '').toLowerCase()) || 0;
       const ratingCount = Number(f.rating_count) || 0;
       const ratingVal = Number(f.rating_value) || 0;
 
-      // Multi-seller consensus (30x) + telemetry clicks (15x) + community acclaim rating
-      const popularityScore = (sellerCount * 30) + (clicks * 15) + (ratingVal * Math.log10(ratingCount + 10) * 5);
+      // Multi-seller consensus (30x) + community acclaim rating
+      const popularityScore = (sellerCount * 30) + (ratingVal * Math.log10(ratingCount + 10) * 5);
       return {
         ...f,
         popularityScore
