@@ -11,6 +11,7 @@ export default function PowerFilterSidebar({
 }) {
   const {
     formats = [],
+    decantSizes = [],
     maxBudget = 15000,
     selectedSeller = 'all',
     selectedBrand = 'all',
@@ -125,6 +126,52 @@ export default function PowerFilterSidebar({
             </span>
             <span className="font-mono text-[10px] text-slate-400">{counts.decant || 808}</span>
           </label>
+
+          {/* Conditional Decant Sizes (ml) Checkbox Filter */}
+          {formats.includes('decant') && (
+            <div className="mt-2 p-2.5 rounded-xl bg-purple-500/5 dark:bg-purple-950/20 border border-purple-500/20 space-y-2 animate-in fade-in duration-150">
+              <div className="flex items-center justify-between text-[10px] font-mono font-semibold">
+                <span className="text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
+                  <span>Decant Sizes (ml)</span>
+                </span>
+                {decantSizes && decantSizes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterState(prev => ({ ...prev, decantSizes: [] }))}
+                    className="text-slate-400 hover:text-purple-600 dark:hover:text-purple-300 cursor-pointer transition-colors"
+                  >
+                    Clear ({decantSizes.length})
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-4 gap-1 pt-0.5">
+                {['2ml', '3ml', '5ml', '8ml', '10ml', '20ml', '30ml'].map(sz => {
+                  const isChecked = Array.isArray(decantSizes) && decantSizes.includes(sz);
+                  return (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => {
+                        setFilterState(prev => {
+                          const current = Array.isArray(prev.decantSizes) ? prev.decantSizes : [];
+                          const next = current.includes(sz) ? current.filter(x => x !== sz) : [...current, sz];
+                          return { ...prev, decantSizes: next };
+                        });
+                      }}
+                      className={`py-1 px-1 rounded-lg text-[11px] font-mono transition-all text-center border cursor-pointer ${
+                        isChecked
+                          ? 'bg-purple-600 text-white border-purple-600 font-bold shadow-2xs'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-purple-400'
+                      }`}
+                    >
+                      {sz}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

@@ -153,6 +153,20 @@ function scoreRelevance(item, tokens) {
   return score;
 }
 
+function matchesDecantSizes(item, sizes, targetSeller) {
+  if (!sizes || sizes.length === 0) return true;
+  const decs = item?.community_decants;
+  if (!Array.isArray(decs) || decs.length === 0) return false;
+  return decs.some(d => {
+    if (!d.sizes || typeof d.sizes !== 'object') return false;
+    if (targetSeller && targetSeller !== 'all' && d.seller_id !== targetSeller) return false;
+    return sizes.some(sz => {
+      const target = sz.toLowerCase().trim();
+      return Object.keys(d.sizes).some(k => k.toLowerCase().trim() === target && Number(d.sizes[k]) > 0);
+    });
+  });
+}
+
 /**
  * Fetch a single page of inventory on demand directly from Supabase.
  * Loads strictly 24 items per page with zero reliance on local JSON files.
@@ -164,13 +178,15 @@ export async function fetchInventoryPage({
   seller = 'all',
   brand = 'all',
   formats = ['retail'],
+  decantSizes = [],
   maxBudget = 15000,
   sortBy = 'price_asc',
   dealsOnly = null
 } = {}) {
   const tokens = normalizeQuery(search);
   const cleanSearch = tokens.join(' ');
-  const cacheKey = `${page}_${pageSize}_${cleanSearch}_${seller}_${brand}_${(formats || []).slice().sort().join(',')}_${maxBudget}_${sortBy}_${dealsOnly || ''}`;
+  const cleanDecantSizes = (Array.isArray(decantSizes) ? decantSizes : []).slice().sort().join(',');
+  const cacheKey = `${page}_${pageSize}_${cleanSearch}_${seller}_${brand}_${(formats || []).slice().sort().join(',')}_${cleanDecantSizes}_${maxBudget}_${sortBy}_${dealsOnly || ''}`;
 
   if (pageCache.has(cacheKey)) {
     return pageCache.get(cacheKey);
@@ -263,7 +279,8 @@ export async function fetchInventoryPage({
       const activeData = (data || []).filter(item => {
         const hasBottle = item.in_seller_stock && Array.isArray(item.community_sellers) && item.community_sellers.some(s => Number(s.price) > 0);
         const hasDecant = item.has_decants && Array.isArray(item.community_decants) && item.community_decants.some(d => d.sizes && Object.values(d.sizes).some(v => Number(v) > 0));
-        return hasBottle || hasDecant;
+        const passesSizes = !decantSizes || decantSizes.length === 0 || matchesDecantSizes(item, decantSizes, seller);
+        return (hasBottle || hasDecant) && passesSizes;
       });
 
       const scored = activeData.map(item => ({ item, score: scoreRelevance(item, tokens) }));
@@ -292,13 +309,14 @@ export async function fetchInventoryPage({
       const from = (page - 1) * pageSize;
       items = scored.slice(from, from + pageSize).map(x => x.item);
     } else {
-      if (isDecantOnly && (sortBy === 'price_asc' || sortBy === 'price_desc')) {
+      const hasDecantSizeFilter = Array.isArray(decantSizes) && decantSizes.length > 0;
+      if ((isDecantOnly || hasDecantSizeFilter) && (sortBy === 'price_asc' || sortBy === 'price_desc' || hasDecantSizeFilter)) {
         // For decants, fetch or read from decantsDatasetCache and sort by price per ml
         const decantDatasetKey = `${seller || 'all'}_${brand || 'all'}_${maxBudget}`;
         let list;
         const cached = decantsDatasetCache.get(decantDatasetKey);
         if (cached && Date.now() - cached.timestamp < 300000) {
-          list = cached.list;
+          list = [...cached.list];
         } else {
           list = [];
           for (let offset = 0; offset < 5000; offset += 1000) {
@@ -312,6 +330,11 @@ export async function fetchInventoryPage({
             if (data.length < 1000) break;
           }
           decantsDatasetCache.set(decantDatasetKey, { list, timestamp: Date.now() });
+          list = [...list];
+        }
+
+        if (hasDecantSizeFilter) {
+          list = list.filter(item => matchesDecantSizes(item, decantSizes, seller));
         }
 
         if (sortBy === 'price_asc') {
