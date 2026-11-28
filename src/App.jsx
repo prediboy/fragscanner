@@ -11,7 +11,7 @@ import AiConciergeModal from './components/AiConciergeModal';
 import CuratedSpotlightHub from './components/CuratedSpotlightHub';
 import PaginationControls from './components/PaginationControls';
 import DecantCartDrawer from './components/DecantCartDrawer';
-import { fetchInventoryPage, fetchFragranceDetail, fetchCatalogBrands, fetchInventoryCounts, fetchSyncMetadata, fetchMostPreferredFragrances } from './services/inventoryApi.js';
+import { fetchInventoryPage, fetchFragranceDetail, fetchCatalogBrands, fetchInventoryCounts, fetchSyncMetadata, fetchMostPreferredFragrances, fetchMostPopularDecants } from './services/inventoryApi.js';
 import { logSearchQuery, logSessionVisit, logFragranceCardClick, logFilterApplied } from './lib/supabaseTelemetry';
 import { Analytics } from '@vercel/analytics/react';
 import { Sparkles, Moon, Sun, ShieldCheck, Database, RefreshCw, Loader2, Search, TrendingDown, Flame, ShoppingBag } from 'lucide-react';
@@ -238,12 +238,9 @@ export default function App() {
       })
       .catch(e => console.warn('Spotlight new arrivals error:', e));
 
-    fetchInventoryPage({ formats: ['decant'], page: 1, pageSize: 12 })
-      .then(res => {
-        setSpotlightDecants(res.items || []);
-        if (res.totalCount) {
-          setCatalogCounts(prev => ({ ...prev, decants: res.totalCount }));
-        }
+    fetchMostPopularDecants(12)
+      .then(items => {
+        setSpotlightDecants(items || []);
       })
       .catch(e => console.warn('Spotlight decants error:', e));
 
