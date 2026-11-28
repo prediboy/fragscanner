@@ -328,6 +328,7 @@ let filterDebounceTimer = null;
  */
 export function logFilterApplied({
   formats = [],
+  decantSizes = [],
   maxBudget = null,
   seller = 'all',
   brand = 'all',
@@ -346,6 +347,9 @@ export function logFilterApplied({
   if (brand && brand !== 'all') activeFilters.push(`brand:${brand}`);
   if (formats && formats.length > 0 && !(formats.length === 1 && formats[0] === 'retail')) {
     activeFilters.push(`formats:${formats.join(',')}`);
+  }
+  if (decantSizes && decantSizes.length > 0) {
+    activeFilters.push(`decant_sizes:${decantSizes.join(',')}`);
   }
   if (maxBudget && maxBudget < 15000) activeFilters.push(`budget:<=₹${maxBudget}`);
   if (dealsOnly) activeFilters.push(`deals:${dealsOnly}`);
@@ -377,6 +381,7 @@ export function logFilterApplied({
           seller: seller !== 'all' ? seller : null,
           brand: brand !== 'all' ? brand : null,
           formats: formats || [],
+          decant_sizes: decantSizes || [],
           max_budget: maxBudget < 15000 ? maxBudget : null,
           deals_only: dealsOnly || null,
           dna: selectedDna || null,

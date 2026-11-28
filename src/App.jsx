@@ -354,6 +354,7 @@ export default function App() {
     if (!isUnfiltered || quickFilterTab !== 'all') {
       logFilterApplied({
         formats: filterState.formats,
+        decantSizes: filterState.decantSizes,
         maxBudget: filterState.maxBudget,
         seller: filterState.selectedSeller,
         brand: filterState.selectedBrand,
