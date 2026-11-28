@@ -134,7 +134,7 @@ export default function MarketPulseBar({
           <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 whitespace-nowrap">
             {isCuratedActive ? (
               <span className="font-semibold text-slate-700 dark:text-zinc-300">
-                {isDecantMode ? 'Curated Decants' : 'Curated Spotlight'}
+                {isDecantMode ? 'Curated Decants' : 'Full Bottles & Testers'}
               </span>
             ) : (
               <><strong className="text-slate-900 dark:text-zinc-100 font-bold">{totalMatching}</strong> in-stock</>
@@ -144,18 +144,18 @@ export default function MarketPulseBar({
 
       </div>
 
-      {/* Unified Minimal Segmented Filter Bar: Curated Highlights, Show Decants Only (Switch), Price Drop, New Arrivals */}
+      {/* Unified Minimal Segmented Filter Bar: Show Full Bottles and Testers (Default), Show Decants Only (Switch), Price Drop, New Arrivals */}
       <div className="bg-slate-100 dark:bg-[#12141C] p-1 rounded-2xl border border-slate-200/80 dark:border-[#232738] flex items-center gap-1 overflow-x-auto hide-scrollbar text-xs font-mono shadow-2xs w-full max-w-full">
         
-        {/* 1. Curated Highlights */}
+        {/* 1. Show Full Bottles and Testers (DEFAULT SELECTED) */}
         <button
           onClick={() => {
             if (isDecantMode) {
               setSearchQuery('');
               setFilterState(prev => ({
                 ...prev,
-                formats: ['decant'],
-                decantSizes: (prev.decantSizes && prev.decantSizes.length > 0) ? prev.decantSizes : ['8ml', '10ml'],
+                formats: ['retail', 'tester'],
+                decantSizes: [],
                 dealsOnly: null,
                 selectedSeller: 'all',
                 selectedBrand: 'all',
@@ -163,29 +163,29 @@ export default function MarketPulseBar({
                 selectedDna: null,
                 selectedVibe: null
               }));
-              setQuickFilterTab('decants');
+              setQuickFilterTab('all');
             } else {
               onResetFilters();
             }
           }}
           className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
-            isCuratedActive
+            isCuratedActive && !isDecantMode
               ? 'bg-white dark:bg-[#232738] text-slate-900 dark:text-white font-bold shadow-2xs'
               : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
           }`}
         >
           <Sparkles className="w-3.5 h-3.5 opacity-70" />
-          <span>Curated Highlights</span>
+          <span>Show Full Bottles and Testers</span>
         </button>
 
         {/* 2. Show Decants Only (MODE SWITCH) */}
         <button
           onClick={() => {
             if (isDecantMode) {
-              // Switch toggle OFF: switch to Full Bottles
+              // Switch toggle OFF: switch to Full Bottles and Testers
               setFilterState(prev => ({
                 ...prev,
-                formats: ['retail'],
+                formats: ['retail', 'tester'],
                 decantSizes: [],
                 dealsOnly: null
               }));
@@ -215,37 +215,53 @@ export default function MarketPulseBar({
           )}
         </button>
 
-        {/* 3. Price Drop */}
-        <button
-          onClick={() => {
-            setQuickFilterTab('drops');
-            setFilterState(prev => ({ ...prev, dealsOnly: 'drops' }));
-          }}
-          className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
-            dealsOnly === 'drops'
-              ? 'bg-emerald-600 text-white font-bold shadow-2xs'
-              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
-          }`}
-        >
-          <TrendingDown className="w-3.5 h-3.5" />
-          <span>Price Drop ({counts.drops ?? 0})</span>
-        </button>
+        {/* 3. Price Drop (Only in Retail / Bottles Mode, Togglable) */}
+        {!isDecantMode && (
+          <button
+            onClick={() => {
+              if (dealsOnly === 'drops') {
+                setQuickFilterTab('all');
+                setFilterState(prev => ({ ...prev, dealsOnly: null }));
+              } else {
+                setQuickFilterTab('drops');
+                setFilterState(prev => ({ ...prev, dealsOnly: 'drops' }));
+              }
+            }}
+            className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
+              dealsOnly === 'drops'
+                ? 'bg-emerald-600 text-white font-bold shadow-2xs'
+                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
+            }`}
+            title={dealsOnly === 'drops' ? 'Click to show all full bottles & testers' : 'Filter by verified price drops'}
+          >
+            <TrendingDown className="w-3.5 h-3.5" />
+            <span>Price Drop ({counts.drops ?? 0})</span>
+          </button>
+        )}
 
-        {/* 4. New Arrivals */}
-        <button
-          onClick={() => {
-            setQuickFilterTab('new');
-            setFilterState(prev => ({ ...prev, dealsOnly: 'new' }));
-          }}
-          className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
-            dealsOnly === 'new'
-              ? 'bg-amber-500 text-white font-bold shadow-2xs'
-              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
-          }`}
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>New Arrivals ({counts.newArrivals ?? 0})</span>
-        </button>
+        {/* 4. New Arrivals (Only in Retail / Bottles Mode, Togglable) */}
+        {!isDecantMode && (
+          <button
+            onClick={() => {
+              if (dealsOnly === 'new') {
+                setQuickFilterTab('all');
+                setFilterState(prev => ({ ...prev, dealsOnly: null }));
+              } else {
+                setQuickFilterTab('new');
+                setFilterState(prev => ({ ...prev, dealsOnly: 'new' }));
+              }
+            }}
+            className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
+              dealsOnly === 'new'
+                ? 'bg-amber-500 text-white font-bold shadow-2xs'
+                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
+            }`}
+            title={dealsOnly === 'new' ? 'Click to show all full bottles & testers' : 'Filter by new arrivals'}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>New Arrivals ({counts.newArrivals ?? 0})</span>
+          </button>
+        )}
       </div>
 
       {/* Immediate Decant Size Choice Bar (Appears whenever Show Decants Only switch is ON) */}

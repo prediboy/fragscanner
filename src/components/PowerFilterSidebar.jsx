@@ -331,37 +331,39 @@ export default function PowerFilterSidebar({
         </div>
       </div>
 
-      {/* Deal Status Filters */}
-      <div className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">
-        <span className="text-[10px] font-mono uppercase font-bold text-slate-400 tracking-wider block">
-          Special Lenses
-        </span>
-        <div className="flex items-center gap-1.5 text-xs font-mono">
-          <button
-            onClick={() => setFilterState(prev => ({ ...prev, dealsOnly: prev.dealsOnly === 'drops' ? null : 'drops' }))}
-            className={`flex-1 p-2 rounded-xl border flex items-center justify-center gap-1.5 transition-all ${
-              dealsOnly === 'drops'
-                ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-zinc-950 font-medium border-emerald-600 shadow-sm'
-                : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-emerald-500'
-            }`}
-          >
-            <TrendingDown className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Price Drops</span>
-          </button>
+      {/* Deal Status Filters (Retail / Bottles Only) */}
+      {!(formats.length === 1 && formats[0] === 'decant') && (
+        <div className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <span className="text-[10px] font-mono uppercase font-bold text-slate-400 tracking-wider block">
+            Special Lenses
+          </span>
+          <div className="flex items-center gap-1.5 text-xs font-mono">
+            <button
+              onClick={() => setFilterState(prev => ({ ...prev, dealsOnly: prev.dealsOnly === 'drops' ? null : 'drops' }))}
+              className={`flex-1 p-2 rounded-xl border flex items-center justify-center gap-1.5 transition-all ${
+                dealsOnly === 'drops'
+                  ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-zinc-950 font-medium border-emerald-600 shadow-sm'
+                  : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-emerald-500'
+              }`}
+            >
+              <TrendingDown className="w-3.5 h-3.5 text-emerald-500" />
+              <span>Price Drops</span>
+            </button>
 
-          <button
-            onClick={() => setFilterState(prev => ({ ...prev, dealsOnly: prev.dealsOnly === 'new' ? null : 'new' }))}
-            className={`flex-1 p-2 rounded-xl border flex items-center justify-center gap-1.5 transition-all ${
-              dealsOnly === 'new'
-                ? 'bg-amber-500 text-white font-medium border-amber-500 shadow-sm'
-                : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-600'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>New In</span>
-          </button>
+            <button
+              onClick={() => setFilterState(prev => ({ ...prev, dealsOnly: prev.dealsOnly === 'new' ? null : 'new' }))}
+              className={`flex-1 p-2 rounded-xl border flex items-center justify-center gap-1.5 transition-all ${
+                dealsOnly === 'new'
+                  ? 'bg-amber-500 text-white font-medium border-amber-500 shadow-sm'
+                  : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-600'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <span>New In</span>
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
     </aside>
   );
