@@ -18,6 +18,8 @@ export default function CuratedSpotlightHub({
   onShowAll,
   catalogCount = 965,
   selectedFormats = ['retail'],
+  selectedDecantSizes = [],
+  isDecantMode = false,
   onAddToCart
 }) {
   // 1. Show Decants Only (Top curated decants with verified community sellers)
@@ -142,6 +144,7 @@ export default function CuratedSpotlightHub({
                 key={`decant-${f.id}`}
                 fragrance={f}
                 selectedFormats={['decant']}
+                selectedDecantSizes={selectedDecantSizes}
                 onSelect={onSelectFragrance}
                 onAddToCart={onAddToCart}
                 isExpanded={expandedCardId === f.id}
@@ -171,13 +174,13 @@ export default function CuratedSpotlightHub({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                  Bottles discounted by community sellers compared to previous price sheets
+                  {isDecantMode ? 'Decants discounted by community sellers compared to baseline rates' : 'Bottles discounted by community sellers compared to previous price sheets'}
                 </p>
               </div>
             </div>
 
             <button
-              onClick={() => onApplyFilter({ dealsOnly: 'drops', formats: ['retail'] })}
+              onClick={() => onApplyFilter({ dealsOnly: 'drops', formats: isDecantMode ? ['decant'] : ['retail'] })}
               className="text-xs font-mono font-medium text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
             >
               <span>View all {totalDropsCount ?? (priceDrops.length || topPriceDrops.length)} drops</span>
@@ -190,7 +193,8 @@ export default function CuratedSpotlightHub({
               <PowerFragranceCard
                 key={`drop-${f.id}`}
                 fragrance={f}
-                selectedFormats={['retail']}
+                selectedFormats={isDecantMode ? ['decant'] : ['retail']}
+                selectedDecantSizes={selectedDecantSizes}
                 onSelect={onSelectFragrance}
                 onAddToCart={onAddToCart}
                 isExpanded={expandedCardId === f.id}
@@ -220,13 +224,13 @@ export default function CuratedSpotlightHub({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                  Fresh listings scraped from verified seller catalogs
+                  {isDecantMode ? 'Fresh decants discovered across verified community decanters' : 'Fresh listings scraped from verified seller catalogs'}
                 </p>
               </div>
             </div>
 
             <button
-              onClick={() => onApplyFilter({ dealsOnly: 'new', formats: ['retail'] })}
+              onClick={() => onApplyFilter({ dealsOnly: 'new', formats: isDecantMode ? ['decant'] : ['retail'] })}
               className="text-xs font-mono font-medium text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
             >
               <span>View all {totalNewArrivalsCount ?? (customNewArrivals.length || newArrivals.length)} arrivals</span>
@@ -239,7 +243,8 @@ export default function CuratedSpotlightHub({
               <PowerFragranceCard
                 key={`new-${f.id}`}
                 fragrance={f}
-                selectedFormats={['retail']}
+                selectedFormats={isDecantMode ? ['decant'] : ['retail']}
+                selectedDecantSizes={selectedDecantSizes}
                 onSelect={onSelectFragrance}
                 onAddToCart={onAddToCart}
                 isExpanded={expandedCardId === f.id}

@@ -26,6 +26,8 @@ export default function MarketPulseBar({
     sortBy = 'price_asc'
   } = filterState;
 
+  const isDecantMode = formats.length === 1 && formats.includes('decant');
+
   // Active filter chips (When search is active, it runs globally across the catalog)
   const activeChips = [];
   const hasSearch = Boolean(searchQuery && searchQuery.trim().length > 0);
@@ -131,7 +133,9 @@ export default function MarketPulseBar({
         <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto text-xs font-mono">
           <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 whitespace-nowrap">
             {isCuratedActive ? (
-              <span className="font-semibold text-slate-700 dark:text-zinc-300">Curated Spotlight</span>
+              <span className="font-semibold text-slate-700 dark:text-zinc-300">
+                {isDecantMode ? 'Curated Decants' : 'Curated Spotlight'}
+              </span>
             ) : (
               <><strong className="text-slate-900 dark:text-zinc-100 font-bold">{totalMatching}</strong> in-stock</>
             )}
@@ -140,13 +144,29 @@ export default function MarketPulseBar({
 
       </div>
 
-      {/* Unified Minimal Segmented Filter Bar: Curated Highlights, Show Decants Only, Price Drop, New Arrivals */}
+      {/* Unified Minimal Segmented Filter Bar: Curated Highlights, Show Decants Only (Switch), Price Drop, New Arrivals */}
       <div className="bg-slate-100 dark:bg-[#12141C] p-1 rounded-2xl border border-slate-200/80 dark:border-[#232738] flex items-center gap-1 overflow-x-auto hide-scrollbar text-xs font-mono shadow-2xs w-full max-w-full">
         
         {/* 1. Curated Highlights */}
         <button
           onClick={() => {
-            onResetFilters();
+            if (isDecantMode) {
+              setSearchQuery('');
+              setFilterState(prev => ({
+                ...prev,
+                formats: ['decant'],
+                decantSizes: (prev.decantSizes && prev.decantSizes.length > 0) ? prev.decantSizes : ['8ml', '10ml'],
+                dealsOnly: null,
+                selectedSeller: 'all',
+                selectedBrand: 'all',
+                maxBudget: 15000,
+                selectedDna: null,
+                selectedVibe: null
+              }));
+              setQuickFilterTab('decants');
+            } else {
+              onResetFilters();
+            }
           }}
           className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
             isCuratedActive
@@ -158,27 +178,48 @@ export default function MarketPulseBar({
           <span>Curated Highlights</span>
         </button>
 
-        {/* 2. Show Decants Only */}
+        {/* 2. Show Decants Only (MODE SWITCH) */}
         <button
           onClick={() => {
-            setQuickFilterTab('decants');
-            setFilterState(prev => ({ ...prev, formats: ['decant'], dealsOnly: null }));
+            if (isDecantMode) {
+              // Switch toggle OFF: switch to Full Bottles
+              setFilterState(prev => ({
+                ...prev,
+                formats: ['retail'],
+                decantSizes: [],
+                dealsOnly: null
+              }));
+              setQuickFilterTab('all');
+            } else {
+              // Switch toggle ON: switch to Decants with 8ml & 10ml selected by default!
+              setFilterState(prev => ({
+                ...prev,
+                formats: ['decant'],
+                decantSizes: ['8ml', '10ml'],
+                dealsOnly: null
+              }));
+              setQuickFilterTab('decants');
+            }
           }}
           className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
-            formats.length === 1 && formats.includes('decant') && !dealsOnly
-              ? 'bg-purple-600 text-white font-bold shadow-2xs'
+            isDecantMode
+              ? 'bg-purple-600 text-white font-bold shadow-2xs ring-2 ring-purple-400/50'
               : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
           }`}
+          title={isDecantMode ? 'Decants mode is ON. Click to switch to Full Bottles' : 'Click to switch to Decants mode'}
         >
           <FlaskConical className="w-3.5 h-3.5" />
-          <span>Show Decants Only ({counts.decants || 808})</span>
+          <span>Show Decants Only ({counts.decants || 1783})</span>
+          {isDecantMode && (
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 ml-0.5 animate-pulse" />
+          )}
         </button>
 
         {/* 3. Price Drop */}
         <button
           onClick={() => {
             setQuickFilterTab('drops');
-            setFilterState(prev => ({ ...prev, dealsOnly: 'drops', formats: ['retail'] }));
+            setFilterState(prev => ({ ...prev, dealsOnly: 'drops' }));
           }}
           className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
             dealsOnly === 'drops'
@@ -194,7 +235,7 @@ export default function MarketPulseBar({
         <button
           onClick={() => {
             setQuickFilterTab('new');
-            setFilterState(prev => ({ ...prev, dealsOnly: 'new', formats: ['retail'] }));
+            setFilterState(prev => ({ ...prev, dealsOnly: 'new' }));
           }}
           className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
             dealsOnly === 'new'
@@ -207,8 +248,8 @@ export default function MarketPulseBar({
         </button>
       </div>
 
-      {/* Immediate Decant Size Choice Bar (Appears immediately when Show Decants Only is active) */}
-      {formats.length === 1 && formats.includes('decant') && !dealsOnly && (
+      {/* Immediate Decant Size Choice Bar (Appears whenever Show Decants Only switch is ON) */}
+      {isDecantMode && (
         <div className="bg-purple-50/80 dark:bg-purple-950/20 p-2.5 sm:p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-2xs animate-in fade-in duration-150">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
@@ -218,7 +259,7 @@ export default function MarketPulseBar({
               <div className="text-xs font-heading font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                 <span>Select Decant Size</span>
                 <span className="text-[10px] font-mono text-purple-600 dark:text-purple-400 font-semibold bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
-                  Instant Filter
+                  {decantSizes.length > 0 ? `${decantSizes.join(', ')} Selected` : 'All Sizes'}
                 </span>
               </div>
             </div>

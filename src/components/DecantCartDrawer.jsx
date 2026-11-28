@@ -205,9 +205,9 @@ export default function DecantCartDrawer({
                               <button
                                 type="button"
                                 onClick={() => handleSwitchAllToSeller(seller)}
-                                className="px-2 py-1 rounded-lg bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-[11px] font-mono font-bold hover:bg-purple-200 cursor-pointer transition-colors"
+                                className="px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-[11px] font-mono font-bold hover:bg-purple-200 cursor-pointer transition-colors"
                               >
-                                Bundle Here
+                                Place Order
                               </button>
                             )}
                           </div>
@@ -331,7 +331,7 @@ export default function DecantCartDrawer({
                       className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
                     >
                       <MessageCircle className="w-4 h-4" />
-                      <span>Order All with {s.sellerName} (₹{s.total.toLocaleString()})</span>
+                      <span>Place Order with {s.sellerName} (₹{s.total.toLocaleString()})</span>
                       <ExternalLink className="w-3.5 h-3.5 opacity-80" />
                     </a>
                   ) : null;
@@ -341,7 +341,7 @@ export default function DecantCartDrawer({
               /* If items are split across multiple sellers: Grouped WhatsApp buttons */
               <div className="space-y-2">
                 <div className="text-[10px] font-mono uppercase text-slate-400 font-bold">
-                  Order by Seller ({itemsBySeller.length} Shipments)
+                  Place Order by Seller ({itemsBySeller.length} Shipments)
                 </div>
                 <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
                   {itemsBySeller.map(s => {
