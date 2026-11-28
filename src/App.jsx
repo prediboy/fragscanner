@@ -11,10 +11,11 @@ import AiConciergeModal from './components/AiConciergeModal';
 import DraggableKhushbooFab from './components/DraggableKhushbooFab';
 import CuratedSpotlightHub from './components/CuratedSpotlightHub';
 import PaginationControls from './components/PaginationControls';
+import DecantCartDrawer from './components/DecantCartDrawer';
 import { fetchInventoryPage, fetchFragranceDetail, fetchCatalogBrands, fetchInventoryCounts, fetchSyncMetadata, fetchMostPreferredFragrances } from './services/inventoryApi.js';
 import { logSearchQuery, logSessionVisit, logFragranceCardClick, logFilterApplied } from './lib/supabaseTelemetry';
 import { Analytics } from '@vercel/analytics/react';
-import { Sparkles, Moon, Sun, ShieldCheck, Database, RefreshCw, Loader2, Search, TrendingDown, Flame } from 'lucide-react';
+import { Sparkles, Moon, Sun, ShieldCheck, Database, RefreshCw, Loader2, Search, TrendingDown, Flame, ShoppingBag } from 'lucide-react';
 
 const COMMUNITY_SELLERS = [
   { id: 'all', name: 'All 13 Verified Sellers' },
@@ -110,6 +111,7 @@ export default function App() {
       const formatParam = new URLSearchParams(window.location.search).get('format');
       return {
         formats: formatParam ? [formatParam] : ['retail'],
+        decantSizes: [],
         maxBudget: 15000,
         selectedSeller: 'all',
         selectedBrand: 'all',
@@ -121,6 +123,7 @@ export default function App() {
     } catch {
       return {
         formats: ['retail'],
+        decantSizes: [],
         maxBudget: 15000,
         selectedSeller: 'all',
         selectedBrand: 'all',
@@ -131,6 +134,34 @@ export default function App() {
       };
     }
   });
+
+  // Decant Discovery Cart / Tray State with LocalStorage Persistence
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [decantCart, setDecantCart] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('fragseeker_decant_cart') || '[]');
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('fragseeker_decant_cart', JSON.stringify(decantCart));
+    } catch {}
+  }, [decantCart]);
+
+  const handleAddToCart = (item) => {
+    setDecantCart(prev => {
+      const existingIdx = prev.findIndex(x => x.id === item.id);
+      if (existingIdx !== -1) {
+        const next = [...prev];
+        next[existingIdx] = item;
+        return next;
+      }
+      return [...prev, item];
+    });
+  };
 
   // 1. PAGE-WISE INVENTORY STATE (Loads strictly 24 items per page on-demand)
   const [pageItems, setPageItems] = useState([]);
@@ -237,6 +268,7 @@ export default function App() {
       seller: filterState.selectedSeller,
       brand: filterState.selectedBrand,
       formats: filterState.formats,
+      decantSizes: filterState.decantSizes || [],
       maxBudget: filterState.maxBudget,
       sortBy: filterState.sortBy,
       dealsOnly: filterState.dealsOnly
@@ -287,6 +319,7 @@ export default function App() {
     setCurrentPage(1);
     setFilterState({
       formats: ['retail'],
+      decantSizes: [],
       maxBudget: 15000,
       selectedSeller: 'all',
       selectedBrand: 'all',
@@ -304,6 +337,7 @@ export default function App() {
       !searchQuery.trim() &&
       filterState.selectedSeller === 'all' &&
       filterState.selectedBrand === 'all' &&
+      (!filterState.decantSizes || filterState.decantSizes.length === 0) &&
       !filterState.dealsOnly &&
       !filterState.selectedDna &&
       !filterState.selectedVibe &&
@@ -341,6 +375,7 @@ export default function App() {
     if (filterState.dealsOnly) count++;
     if (filterState.selectedDna) count++;
     if (filterState.selectedVibe) count++;
+    if (filterState.decantSizes && filterState.decantSizes.length > 0) count += filterState.decantSizes.length;
     return count;
   }, [filterState]);
 
@@ -378,6 +413,21 @@ export default function App() {
           {/* Right Action Controls */}
           <div className="flex items-center gap-2 sm:gap-3">
             
+            {/* Decant Tray Cart Button */}
+            <button
+              onClick={() => setIsCartOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 text-xs font-mono font-medium text-purple-700 dark:text-purple-300 transition-all shadow-xs cursor-pointer relative"
+              title="Open Decant Discovery Tray"
+            >
+              <ShoppingBag className="w-3.5 h-3.5 text-purple-500" />
+              <span className="hidden sm:inline">Tray</span>
+              {decantCart.length > 0 && (
+                <span className="w-4 h-4 rounded-full bg-purple-600 text-white text-[10px] font-bold flex items-center justify-center font-mono">
+                  {decantCart.length}
+                </span>
+              )}
+            </button>
+
             {/* Ask Khushboo AI Button */}
             <button
               onClick={() => setIsAiModalOpen(true)}
@@ -569,6 +619,11 @@ export default function App() {
                             &lt; ₹{filterState.maxBudget.toLocaleString()}
                           </span>
                         )}
+                        {filterState.decantSizes && filterState.decantSizes.length > 0 && (
+                          <span className="text-xs font-mono font-medium bg-purple-500/10 text-purple-700 dark:text-purple-300 px-2.5 py-0.5 rounded-full border border-purple-500/20">
+                            Sizes: {filterState.decantSizes.join(', ')}
+                          </span>
+                        )}
                       </>
                     )}
                   </div>
@@ -606,6 +661,8 @@ export default function App() {
                         key={f.id || idx}
                         fragrance={f}
                         selectedFormats={filterState.formats}
+                        selectedDecantSizes={filterState.decantSizes}
+                        onAddToCart={handleAddToCart}
                         onSelect={async (selected) => {
                           setActiveFragrance(selected);
                           if (selected) {
@@ -730,6 +787,36 @@ export default function App() {
           const detail = await fetchFragranceDetail(selected.id);
           if (detail) setActiveFragrance(detail);
         }}
+      />
+
+      {/* FLOATING DECANT DISCOVERY TRAY BUTTON */}
+      {decantCart.length > 0 && (
+        <button
+          onClick={() => setIsCartOpen(true)}
+          className="fixed bottom-20 md:bottom-6 left-5 md:left-6 z-40 py-2.5 px-4 rounded-full bg-purple-600 hover:bg-purple-500 active:scale-95 text-white font-mono text-xs font-bold shadow-lg hover:shadow-purple-500/25 flex items-center gap-2.5 animate-in slide-in-from-bottom-3 duration-200 cursor-pointer"
+        >
+          <ShoppingBag className="w-4 h-4" />
+          <span>Tray ({decantCart.length})</span>
+          <span className="w-1 h-3 border-r border-purple-400" />
+          <span>₹{decantCart.reduce((s, it) => s + (Number(it.price) || 0), 0).toLocaleString()}</span>
+        </button>
+      )}
+
+      {/* DECANT CART / DISCOVERY TRAY DRAWER */}
+      <DecantCartDrawer
+        isOpen={isCartOpen}
+        onClose={() => setIsCartOpen(false)}
+        cart={decantCart}
+        onRemoveItem={(cartItemId) => setDecantCart(prev => prev.filter(x => x.id !== cartItemId))}
+        onUpdateItemSeller={(cartItemId, sellerId, newPrice, sellerName, whatsapp) => {
+          setDecantCart(prev => prev.map(it => {
+            if (it.id === cartItemId) {
+              return { ...it, sellerId, price: newPrice, sellerName, whatsapp };
+            }
+            return it;
+          }));
+        }}
+        onClearCart={() => setDecantCart([])}
       />
 
       {/* DRAGGABLE & REPOSITIONABLE ASK KHUSHBOO ACTION PILL */}
