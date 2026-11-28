@@ -624,10 +624,15 @@ export async function fetchMostPreferredFragrances(limit = 12) {
 
     const clickMap = new Map();
     (logs || []).forEach(r => {
-      const p = Array.isArray(r.liked_perfumes) && r.liked_perfumes[0] ? r.liked_perfumes[0] : {};
-      const name = (p.name || '').trim().toLowerCase();
-      if (!name) return;
-      clickMap.set(name, (clickMap.get(name) || 0) + 1);
+      if (Array.isArray(r.liked_perfumes)) {
+        r.liked_perfumes.forEach(p => {
+          const name = (p.name || '').trim().toLowerCase();
+          if (!name) return;
+          // Decant-specific leads get weighted (2x)
+          const weight = p.format && p.format.includes('decant') ? 2 : 1;
+          clickMap.set(name, (clickMap.get(name) || 0) + weight);
+        });
+      }
     });
 
     const sortedNames = Array.from(clickMap.entries())
@@ -715,10 +720,15 @@ export async function fetchMostPopularDecants(limit = 12) {
 
     const clickMap = new Map();
     (logs || []).forEach(r => {
-      const p = Array.isArray(r.liked_perfumes) && r.liked_perfumes[0] ? r.liked_perfumes[0] : {};
-      const name = (p.name || '').trim().toLowerCase();
-      if (!name) return;
-      clickMap.set(name, (clickMap.get(name) || 0) + 1);
+      if (Array.isArray(r.liked_perfumes)) {
+        r.liked_perfumes.forEach(p => {
+          const name = (p.name || '').trim().toLowerCase();
+          if (!name) return;
+          // Decant-specific leads get weighted (2x)
+          const weight = p.format && p.format.includes('decant') ? 2 : 1;
+          clickMap.set(name, (clickMap.get(name) || 0) + weight);
+        });
+      }
     });
 
     // 2. Fetch in-stock decant items from fragrances table

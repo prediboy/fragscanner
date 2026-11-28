@@ -191,27 +191,53 @@ export async function logWhatsAppClick({
   fragranceName = '',
   brand = '',
   price = null,
-  format = 'bottle' // 'bottle' | 'decant'
+  format = 'bottle', // 'bottle' | 'decant' | 'decant_bundle'
+  size = null,
+  items = [] // optional array of items in bundle: [{ fragranceName, brand, size, price, sellerName }]
 }) {
   if (!supabase) return;
   try {
     const sessionId = getSessionId();
     const acq = getAcquisitionInfo();
-    const payload = {
-      session_id: sessionId,
-      umbrella_title: 'EVENT:whatsapp_click',
-      umbrella_season: `${format}|source:${acq.source}`,
-      liked_perfumes: [{
+    
+    // Construct liked_perfumes array: if items array is passed (cart order), log each individual decant
+    const perfumesLogged = [];
+
+    if (Array.isArray(items) && items.length > 0) {
+      items.forEach(it => {
+        perfumesLogged.push({
+          event: 'whatsapp_click',
+          seller_name: it.sellerName || sellerName,
+          name: it.fragranceName || fragranceName,
+          brand: it.brand || brand,
+          price: it.price || price,
+          size: it.size || size,
+          format: 'decant',
+          source: acq.source,
+          referrer: acq.referrer,
+          timestamp: new Date().toISOString()
+        });
+      });
+    } else {
+      perfumesLogged.push({
         event: 'whatsapp_click',
         seller_name: sellerName,
         name: fragranceName,
         brand: brand,
         price: price,
+        size: size,
         format: format,
         source: acq.source,
         referrer: acq.referrer,
         timestamp: new Date().toISOString()
-      }],
+      });
+    }
+
+    const payload = {
+      session_id: sessionId,
+      umbrella_title: 'EVENT:whatsapp_click',
+      umbrella_season: `${format}|source:${acq.source}`,
+      liked_perfumes: perfumesLogged,
       disliked_perfumes: [],
       top_recommendations: []
     };
@@ -220,19 +246,23 @@ export async function logWhatsAppClick({
     await supabase.from('wardrobe_logs').insert([payload]);
 
     // 2. Record structured price point in price_trends table for historical charting
-    if (price && !isNaN(Number(price))) {
-      await supabase.from('price_trends').insert([{
-        fragrance_name: fragranceName,
-        brand: brand,
-        seller_name: sellerName,
-        price: Number(price),
-        format: format || 'retail',
+    const trendsToInsert = perfumesLogged
+      .filter(p => p.price && !isNaN(Number(p.price)))
+      .map(p => ({
+        fragrance_name: p.name,
+        brand: p.brand,
+        seller_name: p.seller_name,
+        price: Number(p.price),
+        format: p.format || format || 'retail',
         source: 'whatsapp_lead',
         recorded_at: new Date().toISOString()
-      }]).catch(() => {});
+      }));
+
+    if (trendsToInsert.length > 0) {
+      await supabase.from('price_trends').insert(trendsToInsert).catch(() => {});
     }
 
-    console.log('[FragSeeker Telemetry] WhatsApp lead logged:', sellerName, fragranceName, price);
+    console.log('[FragSeeker Telemetry] WhatsApp lead logged:', sellerName, fragranceName, price, `(${perfumesLogged.length} items)`);
   } catch (err) {
     console.warn('[FragSeeker Telemetry] WhatsApp log error:', err);
   }
