@@ -168,6 +168,7 @@ export default function App() {
   const [totalMatching, setTotalMatching] = useState(921);
   const [totalPages, setTotalPages] = useState(Math.ceil(921 / 24));
   const [isLoadingPage, setIsLoadingPage] = useState(false);
+  const [spotlightDecants, setSpotlightDecants] = useState([]);
   const [spotlightDrops, setSpotlightDrops] = useState([]);
   const [spotlightNew, setSpotlightNew] = useState([]);
   const [spotlightPreferred, setSpotlightPreferred] = useState([]);
@@ -237,6 +238,15 @@ export default function App() {
         }
       })
       .catch(e => console.warn('Spotlight new arrivals error:', e));
+
+    fetchInventoryPage({ formats: ['decant'], page: 1, pageSize: 6 })
+      .then(res => {
+        setSpotlightDecants(res.items || []);
+        if (res.totalCount) {
+          setCatalogCounts(prev => ({ ...prev, decants: res.totalCount }));
+        }
+      })
+      .catch(e => console.warn('Spotlight decants error:', e));
 
     fetchMostPreferredFragrances(12)
       .then(res => {
@@ -508,14 +518,15 @@ export default function App() {
           <div className="flex-1 min-w-0">
             {isUnfiltered ? (
               <CuratedSpotlightHub
-                mostPreferred={spotlightPreferred}
-                totalPreferredCount={12}
+                decants={spotlightDecants}
+                totalDecantsCount={catalogCounts.decants || 808}
                 priceDrops={spotlightDrops}
                 newArrivals={spotlightNew}
                 totalDropsCount={catalogCounts.drops || 23}
                 totalNewArrivalsCount={catalogCounts.newArrivals || 17}
                 catalogCount={catalogCounts.inStock || 965}
                 selectedFormats={filterState.formats}
+                onAddToCart={handleAddToCart}
                 onSelectFragrance={async (selected) => {
                   setActiveFragrance(selected);
                   if (selected) {

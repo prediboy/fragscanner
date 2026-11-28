@@ -39,7 +39,31 @@ export default function MobileBottomDock({
           <span className="text-[10px] font-mono font-medium mt-0.5">Highlights</span>
         </button>
 
-        {/* 2. Price Drops */}
+        {/* 2. Here for Decants */}
+        <button
+          type="button"
+          onClick={() => {
+            setFilterState(prev => ({
+              ...prev,
+              formats: isDecantsActive ? ['retail'] : ['decant'],
+              dealsOnly: null
+            }));
+          }}
+          className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all ${
+            isDecantsActive
+              ? 'text-purple-600 dark:text-purple-400 font-semibold'
+              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          <div className="relative">
+            <Droplets className="w-4 h-4" />
+          </div>
+          <span className="text-[10px] font-mono font-medium mt-0.5">
+            Decants ({counts.decants || 808})
+          </span>
+        </button>
+
+        {/* 3. Price Drops */}
         <button
           type="button"
           onClick={() => {
@@ -60,30 +84,6 @@ export default function MobileBottomDock({
           </div>
           <span className="text-[10px] font-mono font-medium mt-0.5">
             Drops ({counts.drops ?? 23})
-          </span>
-        </button>
-
-        {/* 3. Decants */}
-        <button
-          type="button"
-          onClick={() => {
-            setFilterState(prev => ({
-              ...prev,
-              formats: isDecantsActive ? ['retail'] : ['decant'],
-              dealsOnly: null
-            }));
-          }}
-          className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all ${
-            isDecantsActive
-              ? 'text-slate-900 dark:text-zinc-100 font-semibold'
-              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-          }`}
-        >
-          <div className="relative">
-            <Droplets className="w-4 h-4" />
-          </div>
-          <span className="text-[10px] font-mono font-medium mt-0.5">
-            Decants ({counts.decants || 808})
           </span>
         </button>
 
