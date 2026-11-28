@@ -20,6 +20,7 @@ if (fs.existsSync(envPath)) {
 
 const { enrichAndAddPerfume } = require("./fragrantica_enricher.cjs");
 const { scrapeAromaticRabbit, AR_META } = require("./scrape_aromatic_rabbit.cjs");
+const { scrapeIramPerfume, IRAM_META } = require("./scrape_iram_perfume.cjs");
 
 function getAlternateGoogleSheetUrl(url) {
   if (!url || !url.includes("docs.google.com/spreadsheets/d/")) return null;
@@ -577,6 +578,17 @@ async function runMasterRefresh() {
       shipping: "Free on ₹1,000+ (3+ decants) | ₹100 Flat below ₹1,000",
       dispatch: "24-72 hrs",
       decant_sizes: ["3ml", "5ml", "10ml", "30ml"]
+    },
+    {
+      id: "iram_perfume",
+      seller_name: "IRAM Perfume",
+      type: "decant",
+      url: "https://iramperfume.in",
+      whatsapp: "9355533509",
+      whatsapp_group: "https://chat.whatsapp.com/JSWEIoCsFd96wzlRAeaewe",
+      shipping: "Free Pan-India Delivery on orders above ₹999 (2+ decants) | ₹100 Flat",
+      dispatch: "24-48 hrs",
+      decant_sizes: ["3ml", "5ml", "7.5ml", "10ml", "20ml", "30ml"]
     }
   ];
   fs.writeFileSync(sellerConfigPath, JSON.stringify(sellersList, null, 2), "utf-8");
@@ -833,7 +845,8 @@ async function runMasterRefresh() {
     aromatic_rabbit_bottles: 0,
     aromatic_rabbit_decants: 0,
     scentverse_bottles: 0,
-    scentverse_decants: 0
+    scentverse_decants: 0,
+    iram_perfume_decants: 0
   };
 
   let enrichedCount = 0;
@@ -1941,6 +1954,52 @@ async function runMasterRefresh() {
     console.error("  ❌ Error syncing Apex Aroma Decants:", decErr.message);
   }
 
+  // ==========================================
+  // SOURCE 9: IRAM PERFUME DECANTS (https://iramperfume.in)
+  // ==========================================
+  console.log("\n--- Syncing IRAM Perfume Decants (https://iramperfume.in) ---");
+  try {
+    const iramData = await scrapeIramPerfume();
+    const iramSeller = sellersList.find(s => s.id === "iram_perfume") || IRAM_META;
+    const unmatchedIram = [];
+
+    for (const d of iramData.decants) {
+      const brandNorm = normalizeBrand(d.brand);
+      let matched = findBestMatch(brandNorm, d.name, d.inspired, { allowDesigner: true, noAliases: false });
+      if (!matched && d.altName) {
+        matched = findBestMatch(brandNorm, d.altName, d.inspired, { allowDesigner: true, noAliases: false });
+      }
+      if (!matched && d.rawName) {
+        matched = findBestMatch(brandNorm, d.rawName, d.inspired, { allowDesigner: true, noAliases: false });
+      }
+
+      if (matched && Object.keys(d.sizes).length > 0) {
+        const prices = Object.values(d.sizes);
+        addDecantQuote(matched, {
+          seller_id: "iram_perfume",
+          seller_name: "IRAM Perfume",
+          whatsapp: iramSeller.whatsapp,
+          shipping: iramSeller.shipping,
+          dispatch: iramSeller.dispatch,
+          sizes: d.sizes,
+          lowest_price: Math.min(...prices),
+          in_stock: true,
+          verified: true
+        });
+        stats.iram_perfume_decants++;
+      } else {
+        unmatchedIram.push(`${d.rawBrand} | ${d.rawName}`);
+      }
+    }
+
+    console.log(`  ✓ Matched ${stats.iram_perfume_decants} active decants for IRAM Perfume (${unmatchedIram.length} unmatched / new)`);
+    if (unmatchedIram.length > 0) {
+      console.log(`  ℹ Unmatched IRAM Perfume items (${unmatchedIram.length}): ${unmatchedIram.slice(0, 10).join(' | ')}`);
+    }
+  } catch (err) {
+    console.error("  ❌ Error syncing IRAM Perfume Decants:", err.message);
+  }
+
   // Graceful fallback: If any seller has 0 quotes due to network/rate-limits, restore previous quotes
   const trackedSellers = [
     { id: "second_theory", name: "Second Theory" },
@@ -1954,7 +2013,8 @@ async function runMasterRefresh() {
     { id: "aar_fragrances", name: "AAR Fragrances" },
     { id: "sovereign_scents", name: "Sovereign Scents" },
     { id: "aromatic_rabbit", name: "Aromatic Rabbit" },
-    { id: "scentverse", name: "ScentVerse" }
+    { id: "scentverse", name: "ScentVerse" },
+    { id: "iram_perfume", name: "IRAM Perfume" }
   ];
 
   trackedSellers.forEach(s => {
@@ -2564,6 +2624,7 @@ async function runMasterRefresh() {
   console.log(`  - Blue Wings: ${stats.bluewings_bottles} bottles & ${stats.bluewings_decants} decants`);
   console.log(`  - Whiff Culture: ${stats.whiffculture_bottles} bottles & ${stats.whiffculture_decants} decants`);
   console.log(`  - ScentVerse: ${stats.scentverse_bottles} bottles & ${stats.scentverse_decants} decants`);
+  console.log(`  - IRAM Perfume: ${stats.iram_perfume_decants} decants`);
   console.log("---------------------------------------------------------");
   console.log(`📉 PRICE DROP & CHANGE AUDIT:`);
   console.log(`  • Active Overall Best Drops (48h): ${refreshEvents.overall_price_drops.length}`);

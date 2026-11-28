@@ -200,5 +200,23 @@
       "10ml",
       "30ml"
     ]
+  },
+  {
+    "id": "iram_perfume",
+    "seller_name": "IRAM Perfume",
+    "type": "decant",
+    "url": "https://iramperfume.in",
+    "whatsapp": "9355533509",
+    "whatsapp_group": "https://chat.whatsapp.com/JSWEIoCsFd96wzlRAeaewe",
+    "shipping": "Free Pan-India Delivery on orders above ₹999 (2+ decants) | ₹100 Flat",
+    "dispatch": "24-48 hrs",
+    "decant_sizes": [
+      "3ml",
+      "5ml",
+      "7.5ml",
+      "10ml",
+      "20ml",
+      "30ml"
+    ]
   }
 ]
