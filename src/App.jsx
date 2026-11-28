@@ -239,7 +239,7 @@ export default function App() {
       })
       .catch(e => console.warn('Spotlight new arrivals error:', e));
 
-    fetchInventoryPage({ formats: ['decant'], page: 1, pageSize: 6 })
+    fetchInventoryPage({ formats: ['decant'], page: 1, pageSize: 12 })
       .then(res => {
         setSpotlightDecants(res.items || []);
         if (res.totalCount) {
@@ -517,9 +517,10 @@ export default function App() {
             {isUnfiltered ? (
               <CuratedSpotlightHub
                 decants={spotlightDecants}
-                totalDecantsCount={catalogCounts.decants || 808}
+                totalDecantsCount={catalogCounts.decants || 1783}
                 priceDrops={spotlightDrops}
                 newArrivals={spotlightNew}
+                preferred={spotlightPreferred}
                 totalDropsCount={catalogCounts.drops || 23}
                 totalNewArrivalsCount={catalogCounts.newArrivals || 17}
                 catalogCount={catalogCounts.inStock || 965}
