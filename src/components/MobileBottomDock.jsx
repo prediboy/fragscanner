@@ -52,7 +52,7 @@ export default function MobileBottomDock({
           }}
           className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all ${
             isDecantsActive
-              ? 'text-purple-600 dark:text-purple-400 font-semibold'
+              ? 'text-sky-600 dark:text-sky-400 font-semibold'
               : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
           }`}
         >

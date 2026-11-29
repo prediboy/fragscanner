@@ -307,7 +307,7 @@ export default function PowerFragranceCard({
     <div 
       className={`bg-white dark:bg-[#12141C] rounded-2xl border transition-all p-4 flex flex-col justify-between space-y-3.5 relative w-full ${
         isDecantMode
-          ? 'border-purple-200/90 dark:border-purple-950/60 hover:border-purple-400 dark:hover:border-purple-600/60 shadow-xs hover:shadow-purple-500/5'
+          ? 'border-sky-200/90 dark:border-sky-950/60 hover:border-sky-400 dark:hover:border-sky-600/60 shadow-xs hover:shadow-sky-500/5'
           : 'border-slate-200/90 dark:border-[#232738] hover:border-amber-300 dark:hover:border-amber-500/40 shadow-xs hover:shadow-amber-500/5'
       }`}
     >
@@ -326,8 +326,8 @@ export default function PowerFragranceCard({
 
               {/* IDEA C: DISTINCT VISUAL BADGE FOR BOTTLE VS DECANT */}
               {isDecantMode ? (
-                <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/25">
-                  <FlaskConical className="w-3 h-3 text-purple-500" />
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/25">
+                  <FlaskConical className="w-3 h-3 text-sky-500" />
                   <span>Decant Spray Vial</span>
                 </span>
               ) : (
@@ -370,7 +370,7 @@ export default function PowerFragranceCard({
             )}
             <div className="min-w-0 flex-1">
               <h3 className={`font-heading font-semibold text-base text-slate-900 dark:text-zinc-100 transition-colors truncate ${
-                isDecantMode ? 'group-hover:text-purple-600 dark:group-hover:text-purple-400' : 'group-hover:text-amber-600 dark:group-hover:text-amber-400'
+                isDecantMode ? 'group-hover:text-sky-600 dark:group-hover:text-sky-400' : 'group-hover:text-amber-600 dark:group-hover:text-amber-400'
               }`}>
                 {f.name}
               </h3>
@@ -401,13 +401,13 @@ export default function PowerFragranceCard({
                   className={`flex-1 py-1 px-2 rounded-lg text-center transition-all cursor-pointer font-medium flex items-center justify-center gap-1.5 ${
                     isActive
                       ? isDec
-                        ? 'bg-purple-600 text-white font-bold shadow-2xs'
+                        ? 'bg-sky-700 text-white font-bold shadow-2xs'
                         : 'bg-white dark:bg-[#232738] text-slate-900 dark:text-white font-bold shadow-2xs'
                       : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
                   }`}
                 >
                   <span className={`w-1.5 h-1.5 rounded-full ${
-                    isDec ? (isActive ? 'bg-white' : 'bg-purple-400') : (isActive ? 'bg-amber-400' : 'bg-slate-400')
+                    isDec ? (isActive ? 'bg-white' : 'bg-sky-400') : (isActive ? 'bg-amber-400' : 'bg-slate-400')
                   }`} />
                   <span>{tab.label}</span>
                 </button>
@@ -423,7 +423,7 @@ export default function PowerFragranceCard({
               <div className="flex items-baseline gap-2">
                 <span className={`font-mono text-xl font-bold tracking-tight ${
                   isDecantMode
-                    ? 'text-purple-600 dark:text-purple-400'
+                    ? 'text-sky-600 dark:text-sky-400'
                     : (f.is_price_drop && !isSpecificSeller ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-zinc-100')
                 }`}>
                   ₹{Number(displayPrice || 0).toLocaleString()}
@@ -434,7 +434,7 @@ export default function PowerFragranceCard({
                   </span>
                 )}
                 {isDecantMode && primaryQuote.pricePerMl && (
-                  <span className="text-[11px] font-mono text-purple-700/80 dark:text-purple-300/80">
+                  <span className="text-[11px] font-mono text-sky-700/80 dark:text-sky-300/80">
                     (₹{primaryQuote.pricePerMl}/ml)
                   </span>
                 )}
@@ -481,8 +481,8 @@ export default function PowerFragranceCard({
               onClick={handleAddToCart}
               className={`py-2.5 px-3 rounded-xl font-mono text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer border ${
                 addedAnimation
-                  ? 'bg-purple-600 text-white border-purple-600 font-bold'
-                  : 'bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/50 dark:hover:bg-purple-900/50 text-purple-700 dark:text-purple-300 border-purple-500/30'
+                  ? 'bg-sky-700 text-white border-sky-600 font-bold'
+                  : 'bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 dark:hover:bg-sky-900/50 text-sky-700 dark:text-sky-300 border-sky-500/30'
               }`}
               title="Add this decant to your Discovery Tray"
             >
@@ -493,7 +493,7 @@ export default function PowerFragranceCard({
                 </>
               ) : (
                 <>
-                  <ShoppingBag className="w-3.5 h-3.5 text-purple-500" />
+                  <ShoppingBag className="w-3.5 h-3.5 text-sky-500" />
                   <span>+ Tray</span>
                 </>
               )}
@@ -538,18 +538,18 @@ export default function PowerFragranceCard({
                 }
                 onToggleExpand && onToggleExpand(f.id);
               }}
-              className="w-full py-2 px-3 rounded-xl bg-purple-50 hover:bg-purple-100/90 dark:bg-purple-950/40 dark:hover:bg-purple-900/50 border border-purple-200/90 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 font-mono text-xs font-semibold flex items-center justify-between gap-2 transition-all cursor-pointer shadow-2xs group"
+              className="w-full py-2 px-3 rounded-xl bg-sky-50 hover:bg-sky-100/90 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 border border-sky-200/90 dark:border-sky-800/60 text-sky-700 dark:text-sky-300 font-mono text-xs font-semibold flex items-center justify-between gap-2 transition-all cursor-pointer shadow-2xs group"
             >
               <span className="flex items-center gap-1.5 min-w-0">
-                <FlaskConical className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0 group-hover:scale-110 transition-transform" />
+                <FlaskConical className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0 group-hover:scale-110 transition-transform" />
                 <span className="truncate">Compare {formatQuotes.length} Quotes</span>
                 {Array.isArray(selectedDecantSizes) && selectedDecantSizes.length > 0 && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-200/80 dark:bg-purple-800/60 text-purple-900 dark:text-purple-100 font-bold shrink-0">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-200/80 dark:bg-sky-800/60 text-sky-900 dark:text-sky-100 font-bold shrink-0">
                     {selectedDecantSizes.join(', ')}
                   </span>
                 )}
               </span>
-              <span className="text-[11px] font-medium flex items-center gap-1 text-purple-600 dark:text-purple-400 shrink-0 ml-auto">
+              <span className="text-[11px] font-medium flex items-center gap-1 text-sky-600 dark:text-sky-400 shrink-0 ml-auto">
                 <span>{isExpanded ? 'Hide' : 'Rates'}</span>
                 {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </span>
@@ -622,7 +622,7 @@ export default function PowerFragranceCard({
                   className={`p-2 rounded-xl cursor-pointer transition-all flex items-center justify-between text-xs border ${
                     isSelected
                       ? (isDecantMode
-                          ? 'bg-purple-50/90 dark:bg-[#201530] border-purple-300 dark:border-purple-700/70 shadow-2xs'
+                          ? 'bg-sky-50/90 dark:bg-[#201530] border-sky-300 dark:border-sky-700/70 shadow-2xs'
                           : 'bg-white dark:bg-[#1C202F] border-slate-300 dark:border-[#383E54] shadow-2xs')
                       : 'hover:bg-white/60 dark:hover:bg-[#161822] border-transparent'
                   }`}
@@ -630,7 +630,7 @@ export default function PowerFragranceCard({
                   <div className="flex items-center gap-2 min-w-0 pr-1">
                     <span className={`w-4 h-4 rounded-full ${
                       isSelected
-                        ? (isDecantMode ? 'bg-purple-600 text-white font-bold' : 'bg-slate-900 dark:bg-zinc-100 text-white dark:text-slate-900 font-bold')
+                        ? (isDecantMode ? 'bg-sky-700 text-white font-bold' : 'bg-slate-900 dark:bg-zinc-100 text-white dark:text-slate-900 font-bold')
                         : 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'
                     } text-[9px] font-mono flex items-center justify-center shrink-0`}>
                       {isSelected ? <Check className="w-2.5 h-2.5" /> : qIdx + 1}
@@ -639,7 +639,7 @@ export default function PowerFragranceCard({
                       <div className="flex items-center gap-1.5 font-semibold text-[11px] text-slate-900 dark:text-zinc-200 truncate">
                         <span>{q.seller_name}</span>
                         {q.sizeLabel && (
-                          <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 shrink-0">
+                          <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-700 dark:text-sky-300 shrink-0">
                             {q.sizeLabel}
                           </span>
                         )}
@@ -655,7 +655,7 @@ export default function PowerFragranceCard({
                       ₹{q.price.toLocaleString()}
                     </div>
                     {q.pricePerMl && (
-                      <div className="text-[10px] font-mono text-purple-600 dark:text-purple-400">
+                      <div className="text-[10px] font-mono text-sky-600 dark:text-sky-400">
                         ₹{q.pricePerMl}/ml
                       </div>
                     )}

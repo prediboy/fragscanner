@@ -424,13 +424,13 @@ export default function App() {
             {/* Decant Tray Cart Button */}
             <button
               onClick={() => setIsCartOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 text-xs font-mono font-medium text-purple-700 dark:text-purple-300 transition-all shadow-xs cursor-pointer relative"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 text-xs font-mono font-medium text-sky-700 dark:text-sky-300 transition-all shadow-xs cursor-pointer relative"
               title="Open Decant Discovery Tray"
             >
-              <ShoppingBag className="w-3.5 h-3.5 text-purple-500" />
+              <ShoppingBag className="w-3.5 h-3.5 text-sky-500" />
               <span className="hidden sm:inline">Tray</span>
               {decantCart.length > 0 && (
-                <span className="w-4 h-4 rounded-full bg-purple-600 text-white text-[10px] font-bold flex items-center justify-center font-mono">
+                <span className="w-4 h-4 rounded-full bg-sky-700 text-white text-[10px] font-bold flex items-center justify-center font-mono">
                   {decantCart.length}
                 </span>
               )}
@@ -632,7 +632,7 @@ export default function App() {
                           </span>
                         )}
                         {filterState.decantSizes && filterState.decantSizes.length > 0 && (
-                          <span className="text-xs font-mono font-medium bg-purple-500/10 text-purple-700 dark:text-purple-300 px-2.5 py-0.5 rounded-full border border-purple-500/20">
+                          <span className="text-xs font-mono font-medium bg-sky-500/10 text-sky-700 dark:text-sky-300 px-2.5 py-0.5 rounded-full border border-sky-500/20">
                             Sizes: {filterState.decantSizes.join(', ')}
                           </span>
                         )}
@@ -805,11 +805,11 @@ export default function App() {
       {decantCart.length > 0 && (
         <button
           onClick={() => setIsCartOpen(true)}
-          className="fixed bottom-20 md:bottom-6 left-5 md:left-6 z-40 py-2.5 px-4 rounded-full bg-purple-600 hover:bg-purple-500 active:scale-95 text-white font-mono text-xs font-bold shadow-lg hover:shadow-purple-500/25 flex items-center gap-2.5 animate-in slide-in-from-bottom-3 duration-200 cursor-pointer"
+          className="fixed bottom-20 md:bottom-6 left-5 md:left-6 z-40 py-2.5 px-4 rounded-full bg-sky-700 hover:bg-sky-500 active:scale-95 text-white font-mono text-xs font-bold shadow-lg hover:shadow-sky-500/25 flex items-center gap-2.5 animate-in slide-in-from-bottom-3 duration-200 cursor-pointer"
         >
           <ShoppingBag className="w-4 h-4" />
           <span>Tray ({decantCart.length})</span>
-          <span className="w-1 h-3 border-r border-purple-400" />
+          <span className="w-1 h-3 border-r border-sky-400" />
           <span>₹{decantCart.reduce((s, it) => s + (Number(it.price) || 0), 0).toLocaleString()}</span>
         </button>
       )}

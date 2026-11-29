@@ -164,17 +164,17 @@ export default function MobileFilterDrawer({
 
             {/* Conditional Decant Sizes (ml) for Mobile */}
             {formats.includes('decant') && (
-              <div className="mt-2.5 p-3 rounded-2xl bg-purple-500/5 dark:bg-purple-950/20 border border-purple-500/20 space-y-2 animate-in fade-in duration-150">
+              <div className="mt-2.5 p-3 rounded-2xl bg-sky-500/5 dark:bg-sky-950/20 border border-sky-500/20 space-y-2 animate-in fade-in duration-150">
                 <div className="flex items-center justify-between text-xs font-mono font-semibold">
-                  <span className="text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
+                  <span className="text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
                     <span>Decant Sizes (ml)</span>
                   </span>
                   {decantSizes && decantSizes.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setFilterState(prev => ({ ...prev, decantSizes: [] }))}
-                      className="text-slate-400 hover:text-purple-600 dark:hover:text-purple-300 text-[11px]"
+                      className="text-slate-400 hover:text-sky-600 dark:hover:text-sky-300 text-[11px]"
                     >
                       Clear ({decantSizes.length})
                     </button>
@@ -196,7 +196,7 @@ export default function MobileFilterDrawer({
                         }}
                         className={`py-1.5 px-1 rounded-xl text-xs font-mono font-medium transition-all text-center border active:scale-95 ${
                           isChecked
-                            ? 'bg-purple-600 text-white border-purple-600 font-bold shadow-xs'
+                            ? 'bg-sky-700 text-white border-sky-600 font-bold shadow-xs'
                             : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                         }`}
                       >

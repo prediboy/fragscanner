@@ -110,13 +110,13 @@ export default function DecantCartDrawer({
         {/* HEADER */}
         <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-600 dark:text-purple-400">
+            <div className="w-8 h-8 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-600 dark:text-sky-400">
               <ShoppingBag className="w-4 h-4" />
             </div>
             <div>
               <h3 className="font-heading font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <span>Decant Discovery Tray</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-300 border border-purple-500/20 font-bold">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-300 border border-sky-500/20 font-bold">
                   {cart.length} {cart.length === 1 ? 'Decant' : 'Decants'}
                 </span>
               </h3>
@@ -165,9 +165,9 @@ export default function DecantCartDrawer({
             <>
               {/* SMART SHIPPING & BUNDLE OPTIMIZER BANNER */}
               {cart.length >= 2 && sellerOptimization.fullSellers.length > 0 && (
-                <div className="p-3.5 rounded-2xl bg-gradient-to-br from-purple-500/10 via-indigo-500/10 to-transparent border border-purple-500/25 space-y-2.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-purple-700 dark:text-purple-300">
-                    <Sparkles className="w-4 h-4 text-purple-500" />
+                <div className="p-3.5 rounded-2xl bg-gradient-to-br from-sky-500/10 via-indigo-500/10 to-transparent border border-sky-500/25 space-y-2.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-sky-700 dark:text-sky-300">
+                    <Sparkles className="w-4 h-4 text-sky-500" />
                     <span>Single-Seller Shipping Optimizer</span>
                   </div>
                   
@@ -183,8 +183,8 @@ export default function DecantCartDrawer({
                           key={seller.sellerId}
                           className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-all ${
                             isCurrent
-                              ? 'bg-purple-600 text-white border-purple-600 font-medium'
-                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-purple-400 text-slate-800 dark:text-slate-200'
+                              ? 'bg-sky-700 text-white border-sky-600 font-medium'
+                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-sky-400 text-slate-800 dark:text-slate-200'
                           }`}
                         >
                           <div>
@@ -192,7 +192,7 @@ export default function DecantCartDrawer({
                               <span>{seller.sellerName}</span>
                               {isCurrent && <Check className="w-3.5 h-3.5 text-white" />}
                             </div>
-                            <div className={`text-[10px] ${isCurrent ? 'text-purple-100' : 'text-slate-400'}`}>
+                            <div className={`text-[10px] ${isCurrent ? 'text-sky-100' : 'text-slate-400'}`}>
                               All {cart.length} items • 1 package
                             </div>
                           </div>
@@ -205,7 +205,7 @@ export default function DecantCartDrawer({
                               <button
                                 type="button"
                                 onClick={() => handleSwitchAllToSeller(seller)}
-                                className="px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-[11px] font-mono font-bold hover:bg-purple-200 cursor-pointer transition-colors"
+                                className="px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-[11px] font-mono font-bold hover:bg-sky-200 cursor-pointer transition-colors"
                               >
                                 Place Order
                               </button>
@@ -245,7 +245,7 @@ export default function DecantCartDrawer({
                         </h4>
                         
                         <div className="flex items-center gap-2 flex-wrap pt-0.5">
-                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20">
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
                             {item.size}
                           </span>
                           

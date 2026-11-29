@@ -275,7 +275,7 @@ function PriceTrendIntelligence({ fragrance }) {
           <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
             Seller Spread
           </span>
-          <strong className="text-sm sm:text-base font-mono font-extrabold text-purple-300">
+          <strong className="text-sm sm:text-base font-mono font-extrabold text-sky-300">
             {spread > 0 ? `₹${spread.toLocaleString()}` : 'Best Price'}
           </strong>
           <span className="text-[10px] text-slate-400 block truncate">
@@ -503,7 +503,7 @@ export default function FragranceDetailModal({ fragrance, allFragrances = [], on
       case 'afnan': return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
       case 'armaf': return 'bg-blue-500/10 text-blue-400 border-blue-500/30';
       case 'titan skinn': return 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30';
-      case 'rasasi': return 'bg-teal-500/10 text-teal-400 border-teal-500/30';
+      case 'rasasi': return 'bg-sky-500/10 text-sky-400 border-sky-500/30';
       case 'mykonos': return 'bg-rose-500/10 text-rose-400 border-rose-500/30';
       case 'rayhaan': return 'bg-purple-500/10 text-purple-400 border-purple-500/30';
       default: return 'bg-slate-500/10 text-slate-400 border-slate-500/30';
@@ -853,7 +853,7 @@ export default function FragranceDetailModal({ fragrance, allFragrances = [], on
                                           <span>{seller.size || 'Partial'}</span>
                                         </span>
                                       ) : seller.is_tester || (seller.size && /tester/i.test(seller.size)) ? (
-                                        <span className="text-[10px] px-2 py-0.5 rounded-md bg-purple-950/80 text-purple-300 border border-purple-500 font-mono font-bold flex items-center gap-1">
+                                        <span className="text-[10px] px-2 py-0.5 rounded-md bg-sky-950/80 text-sky-300 border border-sky-500 font-mono font-bold flex items-center gap-1">
                                           <span>{seller.size || 'Tester'}</span>
                                         </span>
                                       ) : (
@@ -1375,7 +1375,7 @@ export default function FragranceDetailModal({ fragrance, allFragrances = [], on
                     const nightPct = Number(dn?.night);
                     const dayPct = Number(dn?.day);
                     return (
-                      <span className="text-sm font-bold text-purple-400 flex items-center gap-1.5">
+                      <span className="text-sm font-bold text-sky-400 flex items-center gap-1.5">
                         <Moon className="w-4 h-4" />
                         Night {!isNaN(nightPct) ? nightPct : 55}% / Day {!isNaN(dayPct) ? dayPct : 45}%
                       </span>
