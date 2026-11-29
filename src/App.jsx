@@ -12,7 +12,7 @@ import CuratedSpotlightHub from './components/CuratedSpotlightHub';
 import PaginationControls from './components/PaginationControls';
 import DecantCartDrawer from './components/DecantCartDrawer';
 import { fetchInventoryPage, fetchFragranceDetail, fetchCatalogBrands, fetchInventoryCounts, fetchSyncMetadata, fetchMostPreferredFragrances, fetchMostPopularDecants } from './services/inventoryApi.js';
-import { logSearchQuery, logSessionVisit, logFragranceCardClick, logFilterApplied } from './lib/supabaseTelemetry';
+import { logSearchQuery, logSessionVisit, logFragranceCardClick, logFilterApplied, logDecantTrayBuild } from './lib/supabaseTelemetry';
 import { Analytics } from '@vercel/analytics/react';
 import { Sparkles, Moon, Sun, ShieldCheck, Database, RefreshCw, Loader2, Search, TrendingDown, Flame, ShoppingBag } from 'lucide-react';
 
@@ -148,6 +148,9 @@ export default function App() {
     try {
       localStorage.setItem('fragseeker_decant_cart', JSON.stringify(decantCart));
     } catch {}
+    if (decantCart.length >= 2) {
+      logDecantTrayBuild(decantCart);
+    }
   }, [decantCart]);
 
   const handleAddToCart = (item) => {
