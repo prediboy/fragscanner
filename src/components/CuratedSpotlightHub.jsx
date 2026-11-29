@@ -112,7 +112,7 @@ export default function CuratedSpotlightHub({
           <section className="space-y-3.5 w-full max-w-full min-w-0">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-start gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800/60 flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0 mt-0.5">
+                <div className="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800/60 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0 mt-0.5">
                   <Flame className="w-4 h-4" />
                 </div>
                 <div>
@@ -120,7 +120,7 @@ export default function CuratedSpotlightHub({
                     <h3 className="font-heading font-bold text-base text-slate-900 dark:text-zinc-100">
                       Most Popular
                     </h3>
-                    <span className="text-xs font-mono font-semibold text-purple-700 dark:text-purple-300 bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
+                    <span className="text-xs font-mono font-semibold text-sky-700 dark:text-sky-300 bg-sky-500/10 px-2 py-0.5 rounded-full border border-sky-500/20">
                       Trending Decants
                     </span>
                   </div>
@@ -132,7 +132,7 @@ export default function CuratedSpotlightHub({
 
               <button
                 onClick={() => onApplyFilter({ formats: ['decant'], dealsOnly: null })}
-                className="text-xs font-mono font-medium text-purple-700 hover:text-purple-900 dark:text-purple-300 dark:hover:text-purple-100 hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+                className="text-xs font-mono font-medium text-sky-700 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100 hover:underline flex items-center gap-1 cursor-pointer self-start sm:self-auto"
               >
                 <span>View all {totalDecantsCount} decants</span>
                 <ArrowRight className="w-3.5 h-3.5" />

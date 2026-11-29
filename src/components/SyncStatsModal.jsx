@@ -67,8 +67,8 @@ export default function SyncStatsModal({ syncMeta, onClose }) {
             </div>
 
             <div className="p-3.5 rounded-2xl bg-[#141f36] border border-slate-800 text-center">
-              <span className="text-[10px] uppercase font-bold text-purple-400 block mb-1">Both Available</span>
-              <strong className="text-xl font-mono text-purple-400">{syncMeta.dual_available_count || 362}</strong>
+              <span className="text-[10px] uppercase font-bold text-sky-400 block mb-1">Both Available</span>
+              <strong className="text-xl font-mono text-sky-400">{syncMeta.dual_available_count || 362}</strong>
               <span className="text-[10px] text-slate-400 block mt-0.5">Bottle + Decant</span>
             </div>
           </div>

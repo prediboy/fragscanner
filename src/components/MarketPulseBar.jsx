@@ -170,11 +170,11 @@ export default function MarketPulseBar({
           }}
           className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
             isCuratedActive && !isDecantMode
-              ? 'bg-white dark:bg-[#232738] text-slate-900 dark:text-white font-bold shadow-2xs'
+              ? 'bg-emerald-700 text-white font-bold shadow-2xs'
               : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
           }`}
         >
-          <Sparkles className="w-3.5 h-3.5 opacity-70" />
+          <Sparkles className="w-3.5 h-3.5 opacity-90" />
           <span>Show Full Bottles and Testers</span>
         </button>
 
@@ -203,7 +203,7 @@ export default function MarketPulseBar({
           }}
           className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
             isDecantMode
-              ? 'bg-purple-600 text-white font-bold shadow-2xs ring-2 ring-purple-400/50'
+              ? 'bg-sky-700 text-white font-bold shadow-2xs'
               : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
           }`}
           title={isDecantMode ? 'Decants mode is ON. Click to switch to Full Bottles' : 'Click to switch to Decants mode'}
@@ -266,15 +266,15 @@ export default function MarketPulseBar({
 
       {/* Immediate Decant Size Choice Bar (Appears whenever Show Decants Only switch is ON) */}
       {isDecantMode && (
-        <div className="bg-purple-50/80 dark:bg-purple-950/20 p-2.5 sm:p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-2xs animate-in fade-in duration-150">
+        <div className="bg-sky-50/80 dark:bg-sky-950/20 p-2.5 sm:p-3 rounded-2xl border border-sky-200/80 dark:border-sky-800/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shadow-2xs animate-in fade-in duration-150">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+            <div className="w-6 h-6 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
               <FlaskConical className="w-3.5 h-3.5" />
             </div>
             <div>
               <div className="text-xs font-heading font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                 <span>Select Decant Size</span>
-                <span className="text-[10px] font-mono text-purple-600 dark:text-purple-400 font-semibold bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
+                <span className="text-[10px] font-mono text-sky-600 dark:text-sky-400 font-semibold bg-sky-500/10 px-2 py-0.5 rounded-full border border-sky-500/20">
                   {decantSizes.length > 0 ? `${decantSizes.join(', ')} Selected` : 'All Sizes'}
                 </span>
               </div>
@@ -286,8 +286,8 @@ export default function MarketPulseBar({
               onClick={() => setFilterState(prev => ({ ...prev, decantSizes: [] }))}
               className={`px-3 py-1 rounded-xl text-xs font-mono font-medium transition-all cursor-pointer ${
                 !decantSizes || decantSizes.length === 0
-                  ? 'bg-purple-600 text-white shadow-2xs font-bold'
-                  : 'bg-white dark:bg-[#181B26] text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-[#262B3D] hover:border-purple-400'
+                  ? 'bg-sky-700 text-white shadow-2xs font-bold'
+                  : 'bg-white dark:bg-[#181B26] text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-[#262B3D] hover:border-sky-400'
               }`}
             >
               All Sizes
@@ -308,8 +308,8 @@ export default function MarketPulseBar({
                   }}
                   className={`px-2.5 py-1 rounded-xl text-xs font-mono font-medium transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-purple-600 text-white shadow-2xs font-bold ring-2 ring-purple-400/50'
-                      : 'bg-white dark:bg-[#181B26] text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-[#262B3D] hover:border-purple-400'
+                      ? 'bg-sky-700 text-white shadow-2xs font-bold'
+                      : 'bg-white dark:bg-[#181B26] text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-[#262B3D] hover:border-sky-400'
                   }`}
                 >
                   {sz}
