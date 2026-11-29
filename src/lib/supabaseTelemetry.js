@@ -441,3 +441,54 @@ export async function logFragranceCardClick({
     console.warn('[FragSeeker Telemetry] Card view error:', err);
   }
 }
+
+let trayBuildTimeout = null;
+let lastTrayComboKey = '';
+
+/**
+ * Decant Tray Build Logger: records multi-decant combos users assemble in their tray
+ * (debounced & deduplicated per unique sorted combo within the session)
+ */
+export function logDecantTrayBuild(items = []) {
+  if (!supabase || !Array.isArray(items) || items.length < 2) return;
+
+  const comboKey = items
+    .map(it => `${(it.brand || '').trim()}|${(it.fragranceName || it.name || '').trim()}`.toLowerCase())
+    .sort()
+    .join('+');
+
+  if (!comboKey || comboKey === lastTrayComboKey) return;
+
+  if (trayBuildTimeout) clearTimeout(trayBuildTimeout);
+
+  trayBuildTimeout = setTimeout(async () => {
+    if (comboKey === lastTrayComboKey) return;
+    lastTrayComboKey = comboKey;
+    try {
+      const sessionId = getSessionId();
+      const acq = getAcquisitionInfo();
+      const payload = {
+        session_id: sessionId,
+        umbrella_title: 'EVENT:decant_tray_build',
+        umbrella_season: `items:${items.length}|source:${acq.source}`,
+        liked_perfumes: items.map(it => ({
+          event: 'decant_tray_build',
+          name: it.fragranceName || it.name || '',
+          brand: it.brand || '',
+          size: it.size || null,
+          price: it.price || null,
+          seller_name: it.sellerName || '',
+          format: 'decant',
+          source: acq.source,
+          timestamp: new Date().toISOString()
+        })),
+        disliked_perfumes: [],
+        top_recommendations: []
+      };
+      await supabase.from('wardrobe_logs').insert([payload]);
+      console.log('[FragSeeker Telemetry] Decant tray build logged:', items.length, 'items');
+    } catch (err) {
+      console.warn('[FragSeeker Telemetry] Decant tray build error:', err);
+    }
+  }, 2000);
+}
