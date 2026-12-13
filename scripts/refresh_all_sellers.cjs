@@ -2019,6 +2019,90 @@ async function runMasterRefresh() {
     console.error("  ❌ Error syncing IRAM Perfume Decants:", err.message);
   }
 
+  // --- Syncing Well Scented (Google Sheet XLSX, 49ml+ full bottles & testers) ---
+  if (process.env.SYNC_WELL_SCENTED === "1" || process.argv.includes("--well-scented")) try {
+    console.log("\n--- Syncing Well Scented (49ml+ Bottles & Testers) ---");
+    const wsSeller = {
+      sheet_url_xlsx: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQqT_Rp8coynBxbWvhfO7EYV0zgS-YQ9-QrabAZ7n4oY3ujgFegI80YI5zRlCzH6jOZ9RJr1FIHXFGh/pub?output=xlsx",
+      whatsapp: "919315896961",
+      shipping: "Pan-India Shipping",
+      dispatch: "24-48 hrs"
+    };
+    const resp = await fetch(wsSeller.sheet_url_xlsx);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const buf = Buffer.from(await resp.arrayBuffer());
+    const { execFileSync } = require("child_process");
+    const tmpXlsx = "/tmp/well_scented_sync.xlsx";
+    fs.writeFileSync(tmpXlsx, buf);
+    const rows = JSON.parse(
+      execFileSync("python3", [
+        "-c",
+        `import openpyxl, json; wb=openpyxl.load_workbook("${tmpXlsx}", read_only=True, data_only=True); ws=wb[wb.sheetnames[0]]; print(json.dumps([[c for c in r[:2]] for r in ws.iter_rows(values_only=True)]))`
+      ], { maxBuffer: 20 * 1024 * 1024 }).toString("utf8")
+    );
+    const excludeRe = /gift\s*set|\bset\b|lotion|shower\s*gel|\bsg\b|after\s*shave|body\s*wash|hand\s*&\s*body|deodorant|\bdeo\b|body\s*mist|cream|balm|candle|damaged|no\s*cap|without\s*cap|vial|miniature|sample|\d+\s*x\s*\d+\s*ml/i;
+    let wsMatched = 0;
+    for (let i = 1; i < rows.length; i++) {
+      const rawName = String(rows[i]?.[0] || "").trim();
+      const price = Number(rows[i]?.[1]);
+      if (!rawName || !price || isNaN(price) || price <= 0) continue;
+      if (excludeRe.test(rawName)) continue;
+      const volM = rawName.match(/\b(\d+(?:\.\d+)?)\s*ml\b/i);
+      const vol = volM ? Math.round(parseFloat(volM[1])) : 100;
+      if (vol < 49) continue;
+      const isTester = /\btester\b/i.test(rawName);
+      const sizeLabel = `${vol}ml ${isTester ? "Tester" : "Retail Bottle"}`;
+      let match = typeof findBestMatch === "function"
+        ? findBestMatch("", rawName)
+        : fragrances.find(f => `${f.brand} ${f.name}`.toLowerCase() === rawName.toLowerCase());
+      if (match) {
+        const matchText = `${match.brand || ""} ${match.name || ""}`;
+        if ((/\bextrait\b/i.test(rawName) && !/\bextrait\b/i.test(matchText)) ||
+            (/\belixir\b/i.test(rawName) && !/\belixir\b/i.test(matchText))) {
+          match = null;
+        }
+      }
+      if (match) {
+        match.community_sellers = match.community_sellers || [];
+        match.community_sellers.push({
+          seller_id: "well_scented",
+          seller_name: "Well Scented",
+          price,
+          size: sizeLabel,
+          volume_ml: vol,
+          packaging_type: isTester ? "Tester" : "Retail Bottle",
+          is_tester: isTester,
+          is_partial: false,
+          whatsapp: wsSeller.whatsapp,
+          shipping: wsSeller.shipping,
+          dispatch: wsSeller.dispatch,
+          raw_title: rawName,
+          verified: true
+        });
+        wsMatched++;
+      } else {
+        try {
+          const newEntry = await enrichAndAddPerfume("", rawName, price, sizeLabel, {
+            id: "well_scented",
+            seller_name: "Well Scented",
+            whatsapp: wsSeller.whatsapp,
+            shipping: wsSeller.shipping,
+            dispatch: wsSeller.dispatch
+          }, fragrances, supabase);
+          if (newEntry) {
+            if (!fragrances.find(f => f.id === newEntry.id)) fragrances.push(newEntry);
+            wsMatched++;
+          }
+        } catch (aiErr) {
+          // Skip on individual AI-Enrich error
+        }
+      }
+    }
+    console.log(`  ✓ Matched ${wsMatched} bottles/testers for Well Scented`);
+  } catch (err) {
+    console.error("  ❌ Error syncing Well Scented:", err.message);
+  }
+
   // Graceful fallback: If any seller has 0 quotes due to network/rate-limits, restore previous quotes
   const trackedSellers = [
     { id: "second_theory", name: "Second Theory" },
