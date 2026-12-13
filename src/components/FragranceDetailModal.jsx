@@ -611,8 +611,6 @@ export default function FragranceDetailModal({ fragrance, allFragrances = [], on
                   <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
                   <span>{(Number(fragrance.rating_value) || 4.2).toFixed(2)} / 5</span>
                 </div>
-                <span>•</span>
-                <span>{(Number(fragrance.rating_count) || 1200).toLocaleString()} Fragrantica community votes</span>
                 {fragrance.release_year && (
                   <>
                     <span>•</span>
