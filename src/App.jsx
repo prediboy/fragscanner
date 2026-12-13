@@ -30,7 +30,8 @@ const COMMUNITY_SELLERS = [
   { id: 'gryv_scents', name: 'GRYV Scents' },
   { id: 'bluewings', name: 'Blue Wings' },
   { id: 'aar_fragrances', name: 'AAR Fragrances' },
-  { id: 'iram_perfume', name: 'IRAM Perfume' }
+  { id: 'iram_perfume', name: 'IRAM Perfume' },
+  { id: 'well_scented', name: 'Well Scented' }
 ];
 
 export default function App() {

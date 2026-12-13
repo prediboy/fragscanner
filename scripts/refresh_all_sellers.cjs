@@ -564,6 +564,15 @@ async function runMasterRefresh() {
       decant_sizes: ["4ml", "8ml", "10ml", "20ml", "30ml"]
     },
     {
+      id: "well_scented",
+      seller_name: "Well Scented",
+      type: "bottle_only",
+      sheet_url_xlsx: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQqT_Rp8coynBxbWvhfO7EYV0zgS-YQ9-QrabAZ7n4oY3ujgFegI80YI5zRlCzH6jOZ9RJr1FIHXFGh/pub?output=xlsx",
+      whatsapp: "919315896961",
+      shipping: "Pan-India Shipping",
+      dispatch: "24-48 hrs"
+    },
+    {
       id: "scentverse",
       seller_name: "ScentVerse",
       type: "decant_and_bottle",
