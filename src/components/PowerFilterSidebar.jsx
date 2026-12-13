@@ -301,36 +301,6 @@ export default function PowerFilterSidebar({
         </select>
       </div>
 
-      {/* Fragrance Vibe & Occasion (Rethought Taste Lab) */}
-      <div className="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-        <span className="text-[10px] font-mono uppercase font-bold text-slate-400 tracking-wider block">
-          Vibe & Occasion
-        </span>
-        <div className="grid grid-cols-2 gap-1 text-[11px] font-mono">
-          {[
-            { id: 'fresh', label: 'Summer Fresh' },
-            { id: 'beastmode', label: 'Beastmode' },
-            { id: 'gourmand', label: 'Boozy Sweet' },
-            { id: 'office', label: 'Office Clean' }
-          ].map(v => {
-            const isSelected = selectedVibe === v.id;
-            return (
-              <button
-                key={v.id}
-                onClick={() => toggleVibe(v.id)}
-                className={`p-1.5 rounded-lg text-left truncate transition-colors font-medium ${
-                  isSelected
-                    ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-slate-950 shadow-sm'
-                    : 'bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                {v.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Deal Status Filters (Retail / Bottles Only) */}
       {!(formats.length === 1 && formats[0] === 'decant') && (
         <div className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">
