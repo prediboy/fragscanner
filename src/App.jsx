@@ -17,7 +17,7 @@ import { Analytics } from '@vercel/analytics/react';
 import { Sparkles, Moon, Sun, ShieldCheck, Database, RefreshCw, Loader2, Search, TrendingDown, Flame, ShoppingBag } from 'lucide-react';
 
 const COMMUNITY_SELLERS = [
-  { id: 'all', name: 'All 13 Verified Sellers' },
+  { id: 'all', name: 'All 14 Verified Sellers' },
   { id: 'scentverse', name: 'ScentVerse' },
   { id: 'enigma_perfumes', name: 'Enigma Perfumes' },
   { id: 'sovereign_scents', name: 'Sovereign Scents' },
