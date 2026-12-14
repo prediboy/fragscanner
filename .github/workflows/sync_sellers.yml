@@ -2,8 +2,8 @@ name: Refresh Community Seller Prices (Hourly Auto-Sync)
 
 on:
   schedule:
-    # Runs hourly at minute 25 (hourly schedule prevents 6-8hr gaps when GitHub delays or drops cron events)
-    - cron: '25 * * * *'
+    # Runs twice daily at 04:25 and 16:25 UTC
+    - cron: '25 4,16 * * *'
   workflow_dispatch: # Allows manual or external webhook 1-click trigger anytime
 
 jobs:
