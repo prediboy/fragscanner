@@ -620,7 +620,7 @@ export async function fetchMostPreferredFragrances(limit = 12) {
       .select('umbrella_title, liked_perfumes')
       .in('umbrella_title', ['EVENT:card_click', 'EVENT:whatsapp_click'])
       .gte('created_at', sevenDaysAgo)
-      .limit(500);
+      .limit(50);
 
     const clickMap = new Map();
     (logs || []).forEach(r => {
@@ -644,7 +644,8 @@ export async function fetchMostPreferredFragrances(limit = 12) {
       .from('fragrances')
       .select('id, name, brand, rating_value, rating_count, collection, concentration, primary_season, longevity, sillage, description, accords, top_notes, middle_notes, base_notes, image_url:notes->image_url, community_price, has_decants, lowest_decant_price, in_seller_stock, community_sellers, community_decants, dna_type, dna_inspiration, is_price_drop, previous_price, price_change, price_change_percentage, price_change_date, price_change_time, price_updated_at, is_new_arrival, new_arrival_date, discovered_at')
       .or('in_seller_stock.eq.true,has_decants.eq.true')
-      .limit(300);
+      .order('rating_count', { ascending: false, nullsFirst: false })
+      .limit(24);
 
     const matched = [];
     const seenIds = new Set();
@@ -716,7 +717,8 @@ export async function fetchMostPopularDecants(limit = 16) {
       .select('id, name, brand, rating_value, rating_count, collection, concentration, primary_season, longevity, sillage, description, accords, top_notes, middle_notes, base_notes, image_url:notes->image_url, community_price, has_decants, lowest_decant_price, in_seller_stock, community_sellers, community_decants, decant_comparison, dna_type, dna_inspiration, is_price_drop, previous_price, price_change, price_change_percentage, price_change_date, price_change_time, price_updated_at, is_new_arrival, new_arrival_date, discovered_at')
       .eq('has_decants', true)
       .gt('lowest_decant_price', 0)
-      .limit(300);
+      .order('rating_count', { ascending: false, nullsFirst: false })
+      .limit(24);
 
     const scored = (frags || []).map(f => {
       const sellerCount = Array.isArray(f.community_decants) ? f.community_decants.length : 0;
