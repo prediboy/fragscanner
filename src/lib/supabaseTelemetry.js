@@ -8,8 +8,34 @@ const SUPABASE_ANON_KEY = (typeof import.meta !== 'undefined' && import.meta.env
   ? (import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.SUPABASE_ANON_KEY || '')
   : (typeof process !== 'undefined' && process.env ? (process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '') : '');
 
+const loggedFetch = (typeof window !== 'undefined' && typeof fetch === 'function')
+  ? async (url, options = {}) => {
+      const t0 = performance.now();
+      const res = await fetch(url, options);
+      try {
+        const clone = res.clone();
+        const text = await clone.text();
+        const u = new URL(String(url));
+        const entry = {
+          ts: new Date().toISOString(),
+          method: (options.method || 'GET').toUpperCase(),
+          path: u.pathname,
+          query: u.search.slice(0, 300),
+          status: res.status,
+          kb: Number((text.length / 1024).toFixed(2)),
+          ms: Math.round(performance.now() - t0)
+        };
+        window.__sbQueries = window.__sbQueries || [];
+        window.__sbQueries.push(entry);
+        if (window.__sbQueries.length > 200) window.__sbQueries.shift();
+        localStorage.setItem('fragscanner_sb_queries', JSON.stringify(window.__sbQueries));
+      } catch {}
+      return res;
+    }
+  : undefined;
+
 export const supabase = (SUPABASE_URL && SUPABASE_ANON_KEY)
-  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, loggedFetch ? { global: { fetch: loggedFetch } } : undefined)
   : null;
 
 // Persistent anonymous session ID per browser
