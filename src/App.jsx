@@ -94,6 +94,15 @@ export default function App() {
     }
   });
 
+  // Debounce search queries (400ms) and skip 1-character queries to prevent per-keystroke egress
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery);
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed.length === 1) return; // wait for 2+ chars or clear
+    const t = setTimeout(() => setDebouncedSearchQuery(searchQuery), trimmed.length === 0 ? 0 : 400);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
   // Top quick filter tab: 'all' | 'drops' | 'decants' | 'testers' | 'partials' | 'under2k'
   const [quickFilterTab, setQuickFilterTab] = useState('all');
 
@@ -274,7 +283,7 @@ export default function App() {
     fetchInventoryPage({
       page: currentPage,
       pageSize,
-      search: searchQuery,
+      search: debouncedSearchQuery,
       seller: filterState.selectedSeller,
       brand: filterState.selectedBrand,
       formats: filterState.formats,
@@ -298,7 +307,7 @@ export default function App() {
     return () => {
       isCancelled = true;
     };
-  }, [currentPage, pageSize, searchQuery, filterState]);
+  }, [currentPage, pageSize, debouncedSearchQuery, filterState]);
 
   // Reset page to 1 whenever search, filter, or catalog mode changes
   const prevFilterDepsRef = useRef({ searchQuery, filterState, showFullCatalog });
