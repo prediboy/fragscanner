@@ -148,7 +148,8 @@ export async function getBatchEmbeddings(texts) {
         body: JSON.stringify({
           requests: toFetchTexts.map(t => ({
             model: `models/${EMBED_MODEL}`,
-            content: { parts: [{ text: t }] }
+            content: { parts: [{ text: t }] },
+            outputDimensionality: 256
           }))
         }),
         signal: AbortSignal.timeout(10000)

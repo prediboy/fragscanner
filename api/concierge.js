@@ -64,7 +64,8 @@ export default async function handler(req) {
       const texts = Array.isArray(body.texts) ? body.texts : [body.text || ''];
       const requests = texts.map(t => ({
         model: 'models/gemini-embedding-001',
-        content: { parts: [{ text: String(t).slice(0, 1500) }] }
+        content: { parts: [{ text: String(t).slice(0, 1500) }] },
+        outputDimensionality: 256
       }));
 
       const res = await fetchWithKeyFailover(
@@ -88,6 +89,8 @@ export default async function handler(req) {
     const candidateModels = [
       'gemini-3.5-flash-lite',
       'gemini-3.5-flash',
+      'gemini-2.5-flash-lite',
+      'gemini-2.5-flash',
       'gemini-3.1-flash-lite',
       'gemini-flash-lite-latest'
     ];
