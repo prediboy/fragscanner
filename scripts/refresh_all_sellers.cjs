@@ -410,7 +410,10 @@ async function runMasterRefresh() {
         return d;
       })
     };
-    f.community_sellers = [];
+    const preserveWellScented = !(process.env.SYNC_WELL_SCENTED === "1" || process.argv.includes("--well-scented"));
+    f.community_sellers = preserveWellScented && Array.isArray(f.community_sellers)
+      ? f.community_sellers.filter(s => s && s.seller_id === 'well_scented')
+      : [];
     f.community_decants = [];
     f.decant_comparison = null;
     f.in_seller_stock = false;
