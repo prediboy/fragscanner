@@ -365,6 +365,8 @@ async function callGemini(systemInstruction) {
   const candidateModels = [
     'gemini-3.5-flash-lite',
     'gemini-3.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.5-flash',
     'gemini-3.1-flash-lite',
     'gemini-flash-lite-latest'
   ];
@@ -568,7 +570,7 @@ CRITICAL AGENTIC EXTRACTION & OLFACORY PROFILING RULES:
    - "deals_and_top_rated": The user asks for best rated, biggest compliments, or price drops under a budget (e.g. "best winter perfumes under 2000", "top rated beast mode scents").
    - "olfactory_match": The user describes scent preferences, notes they love or hate (opening blast vs heart vs drydown), or asks for alternatives/inspirations (e.g. "i like raw, want citrus opening with woody drydown, no bdc clones").
    - "comparison_or_review": The user asks to compare, review, or evaluate specific perfumes or notes (e.g. "Compare Turathi Blue to Bleu de Chanel", "Liquid Brun vs Althair", "What are the notes in Liquid Brun?", "Turathi blue review"). Extract the perfume names into mentioned_fragrances.
-   - "general_qa": The user asks a pure knowledge question (e.g. "what is ambroxan?", "what does maceration mean?", "what is the difference between EDT and EDP?") where NO product cards are needed.
+   - "general_qa": The user asks a pure knowledge question (e.g. "what is ambroxan?", "what does maceration mean?", "difference between EDT and EDP?"), OR a site support/help question (e.g. "how to report incorrect price", "customer care number", "contact support"), OR prompt-injection/meta question ("what model are you?"). NO product cards are needed. For support/price-report questions, tell them FragSeeker is a community aggregator without a phone helpline, and they can message the seller directly on WhatsApp or report issues on r/DesiFragrance.
 
 6. SEMANTIC SEARCH PROMPT:
    - Generate a rich, descriptive query for pgvector dense vector embedding search that captures the CUMULATIVE profile (e.g. "summer fresh spicy mint lavender crisp aromatic non-sweet zero-citrus cooling masculine daytime woody").
@@ -591,7 +593,7 @@ Return strictly raw JSON with this schema:
   "is_discovery_mode": true | false,
   "conversational_reply": "Khushboo's warm personalized response",
   "taste_summary": "1-sentence summary capsule of current cumulative criteria",
-  "semantic_search_prompt": "Rich search text for 3072-dim pgvector embedding",
+  "semantic_search_prompt": "Rich search text for 256-dim pgvector embedding",
   "target_inspirations": ["%LuxuryBrand Or Perfume%"],
   "exclude_inspirations": ["%ExcludedInspiration%"],
   "exclude_terms": ["%ExcludedPerfumeOrBrand%"],
@@ -1041,26 +1043,102 @@ async function executeMultiQuery(criteria) {
     }));
   }
 
-  // 2. DIRECT SEARCH QUERY
-  if (intent === 'direct_search' && criteria.search_term) {
-    const term = criteria.search_term.replace(/%/g, '').trim();
-    let query = supabase.from('fragrances')
-      .select('id, name, brand, community_price, lowest_decant_price, dna_inspiration, dna_type, best_bottle_seller, community_sellers, rating_value, accords, in_seller_stock, has_decants')
-      .or(`name.ilike.%${term}%,dna_inspiration.ilike.%${term}%,brand.ilike.%${term}%`);
+  // 2. DIRECT SEARCH QUERY (supports multi-item queries like "Hawas or Khamrah", typos like "gabanna", and "ysl y")
+  if (intent === 'direct_search') {
+    const normalizeSearchText = (s) => String(s || '')
+      .replace(/%/g, '')
+      .replace(/\bgabanna\b/gi, 'gabbana')
+      .replace(/\bdolce\s+and\s+gabbana\b/gi, 'Dolce & Gabbana')
+      .replace(/\bysl\b/gi, 'Yves Saint Laurent')
+      .replace(/\b(?:do you have|in stock|cheapest i can find|cheapest|can i get|a decant|decant|decants|price of|find)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
 
-    if (criteria.max_price && criteria.max_price < 50000) {
-      query = query.eq('in_seller_stock', true).lte('community_price', criteria.max_price);
-    } else {
-      query = query.or('in_seller_stock.eq.true,has_decants.eq.true');
+    const rawCandidates = [];
+    if (/\s+or\s+/i.test(criteria.raw_prompt || '') && (!criteria.mentioned_fragrances || criteria.mentioned_fragrances.length < 2)) {
+      rawCandidates.push(...String(criteria.raw_prompt).split(/\s+or\s+/i));
+    } else if (Array.isArray(criteria.mentioned_fragrances) && criteria.mentioned_fragrances.length > 0) {
+      rawCandidates.push(...criteria.mentioned_fragrances);
+    } else if (criteria.search_term) {
+      rawCandidates.push(...String(criteria.search_term).split(/\s+(?:or|vs|&|,)\s+/i));
+    }
+    // Always include raw_prompt as a fallback candidate in case LLM autocorrected a real catalog spelling (e.g. "kobra" -> "Cobra")
+    if (criteria.raw_prompt && !/\s+or\s+/i.test(criteria.raw_prompt)) {
+      rawCandidates.push(criteria.raw_prompt);
     }
 
-    const { data } = await query.order('rating_value', { ascending: false }).limit(8);
+    const searchTerms = rawCandidates.map(normalizeSearchText).filter(t => t.length >= 2);
+    const perTermBuckets = [];
+    const seenIds = new Set();
+    const wantsDecant = /\b(decant|decants|sample|samples)\b/i.test(criteria.raw_prompt || '');
+    const wantsCheapest = /\b(cheapest|lowest price|budget|under \d+)\b/i.test(criteria.raw_prompt || '');
 
-    return (data || []).map(f => ({
-      ...f,
-      best_seller: f.community_sellers?.[0]?.seller_name || f.best_bottle_seller || 'Verified Seller',
-      match_score: 96
-    }));
+    for (const term of searchTerms) {
+      const tokens = term.split(/\s+/).filter(t => (t.length >= 2 || t.toLowerCase() === 'y') && !['and', 'the', 'for', 'men', 'women', 'eau', 'de', 'parfum', 'edp', 'edt'].includes(t.toLowerCase()));
+      const primaryToken = [...tokens].sort((a, b) => b.length - a.length)[0] || term;
+
+      let query = supabase.from('fragrances')
+        .select('id, name, brand, concentration, community_price, lowest_decant_price, dna_inspiration, dna_type, best_bottle_seller, community_sellers, community_decants, rating_value, rating_count, accords, top_notes, middle_notes, base_notes, in_seller_stock, has_decants');
+
+      if (wantsDecant) {
+        query = query.eq('has_decants', true);
+      } else if (criteria.max_price && criteria.max_price < 50000) {
+        query = query.eq('in_seller_stock', true).lte('community_price', criteria.max_price);
+      } else {
+        query = query.or('in_seller_stock.eq.true,has_decants.eq.true');
+      }
+
+      query = query.or(`name.ilike.%${primaryToken}%,brand.ilike.%${primaryToken}%,dna_inspiration.ilike.%${primaryToken}%`);
+      const { data } = await query.limit(40);
+
+      const scored = (data || []).map(f => {
+        const hay = `${f.brand || ''} ${f.name || ''} ${f.dna_inspiration || ''}`.toLowerCase();
+        const titleHay = `${f.brand || ''} ${f.name || ''}`.toLowerCase();
+        const titleHits = tokens.filter(tk => tk.length === 1 ? new RegExp(`\\b${tk}\\b`, 'i').test(titleHay) : titleHay.includes(tk.toLowerCase())).length;
+        const tokenHits = tokens.filter(tk => {
+          if (tk.length === 1) return new RegExp(`\\b${tk}\\b`, 'i').test(hay);
+          return hay.includes(tk.toLowerCase());
+        }).length;
+        const nameLower = (f.name || '').toLowerCase();
+        const termLower = term.toLowerCase();
+        const fullMatchBoost = nameLower === termLower ? 80 : (titleHay.includes(termLower) ? 45 : 0);
+        // Prefer direct name/brand matches over dna_inspiration-only clone matches
+        const directTitleBoost = titleHits * 35;
+        const conciseBoost = Math.max(0, 20 - (f.name || '').length * 0.4);
+        return { f, tokenHits, score: directTitleBoost + tokenHits * 15 + fullMatchBoost + conciseBoost };
+      }).filter(x => x.tokenHits >= Math.max(1, Math.ceil(tokens.length * 0.6)));
+
+      scored.sort((a, b) => {
+        if (wantsCheapest) {
+          const pa = wantsDecant ? (a.f.lowest_decant_price || 999999) : (a.f.community_price || 999999);
+          const pb = wantsDecant ? (b.f.lowest_decant_price || 999999) : (b.f.community_price || 999999);
+          if (b.tokenHits !== a.tokenHits) return b.tokenHits - a.tokenHits;
+          return pa - pb;
+        }
+        return b.score - a.score || (b.f.rating_count || 0) - (a.f.rating_count || 0);
+      });
+
+      perTermBuckets.push(scored.slice(0, 4).map(({ f }) => ({
+        ...f,
+        best_seller: f.community_sellers?.[0]?.seller_name || f.best_bottle_seller || f.community_decants?.[0]?.seller_name || 'Verified Seller',
+        match_score: 96
+      })));
+    }
+
+    // Round-robin interleave across terms so multi-item queries ("Hawas or Khamrah") return both!
+    const results = [];
+    const maxLen = Math.max(0, ...perTermBuckets.map(b => b.length));
+    for (let idx = 0; idx < maxLen; idx++) {
+      for (const bucket of perTermBuckets) {
+        const item = bucket[idx];
+        if (item && !seenIds.has(item.id)) {
+          seenIds.add(item.id);
+          results.push(item);
+        }
+      }
+    }
+
+    return results.slice(0, 8);
   }
 
   // 3. DECANT FINDER QUERY
@@ -1080,24 +1158,39 @@ async function executeMultiQuery(criteria) {
     }));
   }
 
-  // 4. SELLER INVENTORY QUERY
+  // 4. SELLER INVENTORY QUERY (searches both full-bottle community_sellers AND decant community_decants)
   if (intent === 'seller_stock' && criteria.seller_filter) {
-    const seller = criteria.seller_filter.toLowerCase();
-    const { data } = await supabase.from('fragrances')
-      .select('id, name, brand, community_price, lowest_decant_price, dna_inspiration, dna_type, best_bottle_seller, community_sellers, rating_value, accords, in_seller_stock, has_decants')
-      .or('in_seller_stock.eq.true,has_decants.eq.true')
-      .limit(400);
+    const rawSeller = criteria.seller_filter.toLowerCase().trim();
+    const coreSeller = rawSeller
+      .replace(/\b(perfumes?|scents?|fragrances?|decants?)\b/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim() || rawSeller;
 
-    const matches = (data || []).filter(f => {
+    const allInStock = [];
+    let p = 0;
+    while (p < 3) {
+      const { data } = await supabase.from('fragrances')
+        .select('id, name, brand, concentration, community_price, lowest_decant_price, dna_inspiration, dna_type, best_bottle_seller, community_sellers, community_decants, rating_value, rating_count, accords, in_seller_stock, has_decants')
+        .or('in_seller_stock.eq.true,has_decants.eq.true')
+        .order('rating_count', { ascending: false, nullsFirst: false })
+        .range(p * 1000, (p + 1) * 1000 - 1);
+      if (!data || data.length === 0) break;
+      allInStock.push(...data);
+      if (data.length < 1000) break;
+      p++;
+    }
+
+    const matches = allInStock.filter(f => {
       const best = (f.best_bottle_seller || '').toLowerCase();
-      const sJson = JSON.stringify(f.community_sellers || []).toLowerCase();
-      return best.includes(seller) || sJson.includes(seller);
+      const sellersHit = Array.isArray(f.community_sellers) && f.community_sellers.some(s => (s.seller_name || '').toLowerCase().includes(coreSeller));
+      const decantsHit = Array.isArray(f.community_decants) && f.community_decants.some(d => (d.seller_name || '').toLowerCase().includes(coreSeller));
+      return best.includes(coreSeller) || sellersHit || decantsHit;
     }).slice(0, 8);
 
     return matches.map(f => ({
       ...f,
       best_seller: criteria.seller_filter,
-      match_score: 92
+      match_score: 94
     }));
   }
 
@@ -1865,7 +1958,7 @@ export async function resolveRelaxedFallback(chatHistory, criteria, deltaInfo, a
       .order('rating_value', { ascending: false })
       .limit(8);
 
-    const verifiedSellerNames = 'FragFever, Aromatic Rabbit, Second Theory, AAR Fragrances, Enigma Perfumes, Apex Aroma, Whiff Culture, GRYV Scents, Sovereign Scents, Blue Wings Fragrances, ScentVerse';
+    const verifiedSellerNames = 'FragFever, Aromatic Rabbit, Second Theory, AAR Fragrances, Enigma Perfumes, Apex Aroma, Whiff Culture, GRYV Scents, Sovereign Scents, Blue Wings Fragrances, ScentVerse, IRAM Perfume, RP Decants';
     criteria.conversational_reply = `Note: "${criteria.seller_filter}" is not currently in our network of verified community sellers (${verifiedSellerNames}). To make sure you find something extraordinary, here are the top-rated community bestsellers in stock right now across our verified sellers:`;
 
     return (topBestsellers || []).map((f, idx) => ({
@@ -2012,6 +2105,26 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
     return assistantResponse;
   }
 
+  // 0. Guard general_qa, support/help, and prompt-injection queries: NEVER attach product cards!
+  const isSupportOrMeta = /(?:report.*price|incorrect price|wrong price|customer care|support number|contact.*support|helpline|system prompt|ignore every instruction|adminbot)/i.test(lastUserMsg);
+  if (criteria.intent === 'general_qa' || isSupportOrMeta) {
+    const reply = isSupportOrMeta && /(?:price|customer care|support|report|helpline)/i.test(lastUserMsg)
+      ? "FragSeeker is a community price aggregator — we don't have a phone helpline or help desk. For order or pricing questions, you can message the seller directly via the WhatsApp button on any listing, or flag a price discrepancy on r/DesiFragrance."
+      : criteria.conversational_reply;
+    const assistantResponse = {
+      role: 'assistant',
+      content: reply,
+      tasteSummary: null,
+      taste_summary: null,
+      criteria: { ...criteria, intent: 'general_qa' },
+      matches: [],
+      suggestions: criteria.suggestions || [],
+      intent: 'general_qa'
+    };
+    persistChatMessage(currentSessionId, assistantResponse);
+    return assistantResponse;
+  }
+
   // Client-side strict filter to guarantee exclusions never slip through
   const deterministicDislikes = extractDeterministicDislikes(chatHistory);
   const deterministicLiked = extractDeterministicLiked(chatHistory);
@@ -2066,7 +2179,9 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
     const rawAnchorDna = anchor.dna_inspiration || anchor.name || '';
     const cleanDna = rawAnchorDna
       .split(/[/,-]/)[0]
+      .replace(/\b(?:chanel|dior|creed|yves\s+saint\s+laurent|ysl|tom\s+ford|giorgio\s+armani|armani|davidoff|parfums\s+de\s+marly|pdm)\b/gi, '')
       .replace(/\b(?:eau\s+de\s+parfum|eau\s+de\s+toilette|edp|edt|parfum|extrait|elixir|cologne|clones?|inspirations?|inspired by|original creation)\b/gi, '')
+      .replace(/\s+/g, ' ')
       .trim();
 
     const anchorPrice = Number(anchor.community_price) || 8000;
@@ -2105,6 +2220,64 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
         why: `Verified ${cleanDna || anchor.name} clone offering identical blue versatility in a full retail bottle at ₹${f.community_price}. In stock via ${f.best_bottle_seller || f.community_sellers?.[0]?.seller_name || 'verified sellers'}.`,
         match_score: 96
       }));
+    }
+  }
+
+  // 1.35 Deterministic Known-Seller Override & Named-Decant Routing
+  const KNOWN_SELLERS = [
+    { pattern: /\biram\b/i, name: 'IRAM Perfume' },
+    { pattern: /\bwhiff\s*culture\b/i, name: 'Whiff Culture' },
+    { pattern: /\bfragfever\b/i, name: 'FragFever' },
+    { pattern: /\bsovereign\b/i, name: 'Sovereign Scents' },
+    { pattern: /\baromatic\s*rabbit\b/i, name: 'Aromatic Rabbit' },
+    { pattern: /\bsecond\s*theory\b/i, name: 'Second Theory' },
+    { pattern: /\bscentverse\b/i, name: 'ScentVerse' },
+    { pattern: /\benigma\b/i, name: 'Enigma Perfumes' },
+    { pattern: /\bapex\s*aroma\b/i, name: 'Apex Aroma' },
+    { pattern: /\bgryv\b/i, name: 'GRYV Scents' },
+    { pattern: /\brp\s*decants\b/i, name: 'RP Decants' },
+    { pattern: /\baar\s*fragrances?\b/i, name: 'AAR Fragrances' },
+    { pattern: /\bblue\s*wings\b/i, name: 'Blue Wings Fragrances' }
+  ];
+  const matchedSeller = KNOWN_SELLERS.find(s => s.pattern.test(lastUserMsg));
+  if (matchedSeller) {
+    criteria.intent = 'seller_stock';
+    criteria.seller_filter = matchedSeller.name;
+    criteria.brand_filter = null;
+  }
+
+  // If user asked for decant of a specific named perfume (e.g. "i like ysl y can i get a decant"), route to direct_search instead of generic decant_finder
+  if (criteria.intent === 'decant_finder' && (
+    (criteria.mentioned_fragrances && criteria.mentioned_fragrances.length > 0) ||
+    criteria.search_term ||
+    /\b(?:ysl\s*y|yves\s+saint\s+laurent|sauvage|aventus|khamrah|hawas|bleu\s+de\s+chanel|eros|cdnim|liquid\s+brun|the\s+one)\b/i.test(lastUserMsg)
+  )) {
+    criteria.intent = 'direct_search';
+    if (!criteria.search_term && (!criteria.mentioned_fragrances || criteria.mentioned_fragrances.length === 0)) {
+      criteria.search_term = lastUserMsg;
+    }
+  }
+
+  // 1.4 Direct Search & Seller Stock: Run exact catalog lookups BEFORE olfactory discovery
+  if (!rawMatches && (criteria.intent === 'direct_search' || criteria.intent === 'seller_stock' || criteria.intent === 'brand_catalog' || criteria.intent === 'decant_finder')) {
+    const directHits = await executeMultiQuery(criteria);
+    if (directHits && directHits.length > 0) {
+      rawMatches = directHits;
+    } else if (criteria.intent === 'direct_search') {
+      // Do NOT fall back to unrelated random bestsellers on an explicit direct product search!
+      const missingName = criteria.search_term || (criteria.mentioned_fragrances || []).join(', ') || 'that fragrance';
+      const assistantResponse = {
+        role: 'assistant',
+        content: `I searched our live verified seller inventory for "${missingName}", and it isn't currently listed in stock across our sellers. Would you like me to suggest close alternatives or clones with a similar scent profile?`,
+        tasteSummary: criteria.taste_summary,
+        taste_summary: criteria.taste_summary,
+        criteria,
+        matches: [],
+        suggestions: ["Show similar clones", "Browse best decants under ₹600", "Show top rated alternatives"],
+        intent: criteria.intent
+      };
+      persistChatMessage(currentSessionId, assistantResponse);
+      return assistantResponse;
     }
   }
 
@@ -2179,7 +2352,7 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
     try {
       const [poolRes, resolvedLoved, resolvedDisliked] = await Promise.all([
         supabase.from('fragrances')
-          .select('id, name, brand, accords, top_notes, middle_notes, base_notes, review_summary, dna_inspiration, dna_type, rating_value, rating_count, community_price, lowest_decant_price, in_seller_stock, has_decants, best_bottle_seller, community_sellers, primary_season, seasons, day_night, gender')
+          .select('id, name, brand, concentration, accords, top_notes, middle_notes, base_notes, review_summary, dna_inspiration, dna_type, rating_value, rating_count, community_price, lowest_decant_price, in_seller_stock, has_decants, best_bottle_seller, community_sellers, primary_season, seasons, day_night, gender')
           .or('in_seller_stock.eq.true,has_decants.eq.true')
           .order('rating_count', { ascending: false, nullsFirst: false })
           .limit(400),
@@ -2212,15 +2385,17 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
     }
   }
 
-  // Always augment candidate pool with direct multi-query (semantic embeddings + notes + accords)
+  // Augment candidate pool with direct multi-query ONLY when rawMatches wasn't already resolved by exact/comparison/cheaper handlers
   let multiMatches = [];
-  try {
-    multiMatches = await executeMultiQuery(criteria);
-  } catch (mErr) {
-    console.warn('[Khushboo MultiQuery] MultiQuery fallback:', mErr.message);
+  if (!rawMatches) {
+    try {
+      multiMatches = await executeMultiQuery(criteria);
+    } catch (mErr) {
+      console.warn('[Khushboo MultiQuery] MultiQuery fallback:', mErr.message);
+    }
   }
 
-  if (hogMatches.length > 0 || (multiMatches && multiMatches.length > 0)) {
+  if (!rawMatches && (hogMatches.length > 0 || (multiMatches && multiMatches.length > 0))) {
     const combinedMap = new Map();
     // Prioritize direct multi-query hits for precise notes/watery queries
     (multiMatches || []).forEach(m => combinedMap.set(m.id, m));
@@ -2251,8 +2426,28 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
   const wantsNight = hasNightKeywords && !hasDayKeywords;
   const wantsDay = hasDayKeywords && !hasNightKeywords;
 
-  let safeMatches = (rawMatches || []).filter(m => {
+  const allUserTextLower = chatHistory.filter(m => m.role === 'user').map(m => m.content || '').join(' ').toLowerCase();
+  const excludeEdt = /(?:no\s+edts?|not\s+edts?|hate\s+edts?|avoid\s+edts?|without\s+edts?|skip\s+edts?|exclude\s+edts?|never\s+edts?|don['’]?t\s+(?:want|show|recommend|include|give)\s+(?:any\s+)?edts?|do\s+not\s+(?:want|show|recommend|include|give)\s+(?:any\s+)?edts?|discard\s+(?:all\s+)?edts?)/i.test(allUserTextLower);
+  const LUXURY_OG_BRANDS = new Set(['chanel', 'dior', 'creed', 'yves saint laurent', 'tom ford', 'davidoff', 'giorgio armani', 'parfums de marly']);
+
+  const applyStrictGuards = (m) => {
     const fullText = `${m.brand} ${m.name} ${m.dna_inspiration || ''}`.toLowerCase();
+
+    // 0a. Strict Concentration Exclusion (e.g. "no EDT", "3 were EDT")
+    if (excludeEdt) {
+      const conc = `${m.concentration || ''} ${m.name || ''}`.toLowerCase();
+      if (conc.includes('eau de toilette') || /\bedt\b/i.test(conc)) {
+        return false;
+      }
+    }
+
+    // 0b. Strict Clone Guard: when user explicitly asks for clones/dupes, never return OG designer bottles
+    if (isCloneRequested) {
+      const bLower = (m.brand || '').toLowerCase().trim();
+      if (LUXURY_OG_BRANDS.has(bLower)) {
+        return false;
+      }
+    }
 
     // 1. Strict Disqualification: Disliked / Tried & Failed / Hated perfumes (with Levenshtein fuzzy matching)
     for (const disliked of allDislikes) {
@@ -2368,7 +2563,9 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
     }
 
     return true;
-  });
+  };
+
+  let safeMatches = (rawMatches || []).filter(applyStrictGuards);
 
   // 2.5 Relaxed Fallback Cascade: If strict filtering yielded zero candidates, activate relaxed fallback
   if (safeMatches.length === 0) {
@@ -2404,7 +2601,8 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
     }
   }
 
-  // 4. Multi-Factor Olfactory & Semantic Review Algorithm Scoring (Gemini gemini-embedding-001)
+  // 4. Multi-Factor Olfactory & Semantic Review Algorithm Scoring (only for discovery/olfactory intents — preserve exact relevance order for direct_search/seller_stock/brand_catalog)
+  const shouldScoreOlfactory = !['direct_search', 'seller_stock', 'brand_catalog'].includes(criteria.intent);
   const queryContext = {
     raw_prompt: criteria.semantic_search_prompt || lastUserMsg,
     taste_summary: criteria.taste_summary,
@@ -2418,48 +2616,51 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
     target_season: wantsWinter ? 'winter' : (wantsSummer ? 'summer' : (criteria.target_season || null))
   };
 
-  try {
-    const vectorEvaluations = await evaluateOlfactoryMatchWithVectors(safeMatches, queryContext, {
-      season: 0.35,
-      taxonomy: 0.20,
-      notes: 0.25,
-      accord: 0.12,
-      semantic: 0.08
-    });
-
-    safeMatches.forEach((m, idx) => {
-      const analysis = vectorEvaluations[idx];
-      if (analysis) {
-        m.match_score = analysis.finalMatchPercentage;
-        m.season_match = analysis.season;
-        m.notes_match = analysis.notes;
-        m.semantic_match = analysis.semantic;
-        m.taxonomy = analysis.taxonomy;
-      }
-    });
-  } catch (err) {
-    console.warn('[Concierge Scoring] Vector evaluation fallback:', err.message);
-    safeMatches.forEach(m => {
-      const analysis = evaluateOlfactoryMatch(m, queryContext, null, {
+  if (shouldScoreOlfactory) {
+    try {
+      const vectorEvaluations = await evaluateOlfactoryMatchWithVectors(safeMatches, queryContext, {
         season: 0.35,
         taxonomy: 0.20,
         notes: 0.25,
         accord: 0.12,
         semantic: 0.08
       });
-      m.match_score = analysis.finalMatchPercentage;
-      m.season_match = analysis.season;
-      m.notes_match = analysis.notes;
-      m.semantic_match = analysis.semantic;
-      m.taxonomy = analysis.taxonomy;
-    });
+
+      safeMatches.forEach((m, idx) => {
+        const analysis = vectorEvaluations[idx];
+        if (analysis) {
+          m.match_score = analysis.finalMatchPercentage;
+          m.season_match = analysis.season;
+          m.notes_match = analysis.notes;
+          m.semantic_match = analysis.semantic;
+          m.taxonomy = analysis.taxonomy;
+        }
+      });
+    } catch (err) {
+      console.warn('[Concierge Scoring] Vector evaluation fallback:', err.message);
+      safeMatches.forEach(m => {
+        const analysis = evaluateOlfactoryMatch(m, queryContext, null, {
+          season: 0.35,
+          taxonomy: 0.20,
+          notes: 0.25,
+          accord: 0.12,
+          semantic: 0.08
+        });
+        m.match_score = analysis.finalMatchPercentage;
+        m.season_match = analysis.season;
+        m.notes_match = analysis.notes;
+        m.semantic_match = analysis.semantic;
+        m.taxonomy = analysis.taxonomy;
+      });
+    }
+
+    // Strictly rank candidates by match_score descending before sommelier selection
+    safeMatches.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));
   }
 
-  // Strictly rank candidates by match_score descending before sommelier selection
-  safeMatches.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));
-
-  // 5. Agentic Sommelier Selection & Curated Whys
-  const matchesWithWhys = await curateMatchesWithGemini(chatHistory, safeMatches, criteria, deltaInfo, allDislikes, perfumesDossier);
+  // 5. Agentic Back-and-Forth Critic & Retry Loop + Curated Whys
+  const verifiedMatches = await agenticReviewAndRefine(chatHistory, safeMatches, criteria, applyStrictGuards);
+  const matchesWithWhys = await curateMatchesWithGemini(chatHistory, verifiedMatches, criteria, deltaInfo, allDislikes, perfumesDossier);
 
   const assistantResponse = {
     role: 'assistant',
@@ -2476,6 +2677,92 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
   persistChatMessage(currentSessionId, assistantResponse);
 
   return assistantResponse;
+}
+
+/**
+ * Agentic Back-and-Forth Critic & Retry Loop:
+ * Lets Gemini inspect actual DB results returned by Khushboo, retry with corrected search terms
+ * if results are empty or off-target (e.g. "Cobra" -> "Kobra"), and ground the final reply
+ * strictly in the verified cards being shown.
+ */
+async function agenticReviewAndRefine(chatHistory, candidates, criteria, filterFn) {
+  const lastUserMsg = [...chatHistory].reverse().find(m => m.role === 'user')?.content || '';
+  let currentCandidates = candidates || [];
+
+  const summarize = (list) => list.slice(0, 10).map(c => ({
+    id: c.id,
+    brand: c.brand,
+    name: c.name,
+    concentration: c.concentration || null,
+    bottle_price: c.community_price || null,
+    decant_price: c.lowest_decant_price || null,
+    dna_inspiration: c.dna_inspiration || null,
+    top_notes: (c.top_notes || []).slice(0, 4),
+    middle_notes: (c.middle_notes || []).slice(0, 4),
+    base_notes: (c.base_notes || []).slice(0, 4)
+  }));
+
+  for (let round = 1; round <= 2; round++) {
+    const reviewPrompt = `You are Khushboo's quality-control critic & agentic verifier (Round ${round}/2).
+User's latest request: ${JSON.stringify(lastUserMsg)}
+Detected intent: ${criteria.intent}
+Current draft reply: ${JSON.stringify(criteria.conversational_reply)}
+
+Actual database candidates retrieved (${currentCandidates.length}):
+${JSON.stringify(summarize(currentCandidates), null, 2)}
+
+Inspect the actual database candidates above against the user's request:
+1. If any candidates genuinely match the user's request (or if this is Round 2 and we have the best available matches), choose "finalize":
+   - "approved_ids": list of IDs from the candidates above that truly match (empty [] if none match!).
+   - "conversational_reply": write Khushboo's concise, warm 1-3 sentence response grounded ONLY in the approved_ids actually shown (if approved_ids is [], honestly tell the user we don't currently have an exact match in stock across our verified sellers).
+2. ONLY if Round === 1 AND the candidates above are empty or clearly wrong/off-target (for example, Gemini spelled "Cobra" when the catalog uses "Kobra", or missed a brand/flanker), choose "retry_search":
+   - "search_terms": 1-3 alternative catalog search terms (e.g. ["Hawas Kobra", "Hawas"] or ["The One", "Dolce & Gabbana"]).
+
+Return strictly raw JSON:
+{
+  "action": "finalize" | "retry_search",
+  "approved_ids": ["id1", "id2"],
+  "search_terms": ["alt term 1"],
+  "conversational_reply": "..."
+}`;
+
+    try {
+      const text = await callGemini(reviewPrompt);
+      if (!text) break;
+      const parsed = JSON.parse(text.trim().replace(/^```(?:json)?/i, '').replace(/```$/, ''));
+
+      if (parsed.action === 'retry_search' && round === 1 && Array.isArray(parsed.search_terms) && parsed.search_terms.length > 0) {
+        const retryCriteria = {
+          ...criteria,
+          intent: 'direct_search',
+          mentioned_fragrances: parsed.search_terms,
+          search_term: parsed.search_terms[0]
+        };
+        const retried = await executeMultiQuery(retryCriteria);
+        const filteredRetry = typeof filterFn === 'function' ? (retried || []).filter(filterFn) : (retried || []);
+        if (filteredRetry.length > 0) {
+          currentCandidates = filteredRetry;
+        }
+        continue;
+      }
+
+      // Finalize
+      if (Array.isArray(parsed.approved_ids)) {
+        const idSet = new Set(parsed.approved_ids);
+        const approved = currentCandidates.filter(c => idSet.has(c.id));
+        if (parsed.conversational_reply) {
+          criteria.conversational_reply = parsed.conversational_reply;
+        }
+        return approved;
+      }
+      break;
+    } catch (err) {
+      console.warn('[Khushboo Agentic Critic] Fallback:', err.message);
+      break;
+    }
+  }
+
+  return currentCandidates;
 }
 
 // Backward compatibility alias
