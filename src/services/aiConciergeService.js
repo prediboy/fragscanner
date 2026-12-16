@@ -191,7 +191,7 @@ export async function resolvePerfumeDossier(phrase) {
 
   try {
     const { data } = await supabase.from('fragrances')
-      .select('id, name, brand, dna_inspiration, top_notes, middle_notes, base_notes, accords, in_seller_stock, has_decants')
+      .select('id, name, brand, dna_inspiration, top_notes, middle_notes, base_notes, accords, primary_season, seasons, longevity, sillage, people_also_like:notes->people_also_like, in_seller_stock, has_decants')
       .or(`name.ilike.%${clean}%,brand.ilike.%${clean}%,dna_inspiration.ilike.%${clean}%`)
       .limit(10);
 
@@ -207,7 +207,7 @@ export async function resolvePerfumeDossier(phrase) {
           return variants.map(v => `name.ilike.%${v}%,brand.ilike.%${v}%`);
         });
         const { data: fuzzyData } = await supabase.from('fragrances')
-          .select('id, name, brand, dna_inspiration, top_notes, middle_notes, base_notes, accords, in_seller_stock, has_decants')
+          .select('id, name, brand, dna_inspiration, top_notes, middle_notes, base_notes, accords, primary_season, seasons, longevity, sillage, people_also_like:notes->people_also_like, in_seller_stock, has_decants')
           .or(orClauses.join(','))
           .limit(15);
         candidates = fuzzyData || [];
@@ -279,6 +279,45 @@ export async function buildMentionedPerfumesDossier(chatHistory) {
 
   if (likedDossiers.length === 0 && dislikedDossiers.length === 0) return '';
 
+  // Fetch attributes for top people_also_like perfumes (1 lightweight batch query)
+  const palIds = [...new Set(
+    [...likedDossiers, ...dislikedDossiers]
+      .flatMap(d => Array.isArray(d.people_also_like) ? d.people_also_like.slice(0, 4) : [])
+      .map(p => p?.id || p?.fragrantica_id)
+      .filter(Boolean)
+  )].slice(0, 12);
+
+  const palMap = new Map();
+  if (palIds.length > 0) {
+    try {
+      const { data: palRows } = await supabase
+        .from('fragrances')
+        .select('id, brand, name, accords, primary_season, longevity, sillage')
+        .in('id', palIds);
+      (palRows || []).forEach(r => palMap.set(r.id, r));
+    } catch {}
+  }
+
+  const formatSeasonAndPal = (d) => {
+    let extra = '';
+    const sw = d.seasons ? `Summer ${d.seasons.summer ?? '?'}% / Winter ${d.seasons.winter ?? '?'}%` : '';
+    if (d.primary_season || sw) extra += `  * Climate/Season: ${d.primary_season || 'All'} ${sw ? `(${sw})` : ''}\n`;
+    if (d.longevity || d.sillage) extra += `  * Performance: Longevity ${d.longevity || '?'}/10, Sillage ${d.sillage || '?'}/10\n`;
+    const pal = Array.isArray(d.people_also_like) ? d.people_also_like.slice(0, 4) : [];
+    if (pal.length > 0) {
+      const palStr = pal.map(p => {
+        const pid = p?.id || p?.fragrantica_id;
+        const attrs = pid ? palMap.get(pid) : null;
+        const label = attrs ? `${attrs.brand} ${attrs.name}` : (p?.name || p?.title || p);
+        if (!attrs) return label;
+        const acc = (attrs.accords || []).slice(0, 3).map(a => typeof a === 'string' ? a : a.name).join('/');
+        return `${label} [${acc || 'N/A'}; ${attrs.primary_season || 'Any'}; L:${attrs.longevity || '?'}/S:${attrs.sillage || '?'}]`;
+      }).join(' | ');
+      extra += `  * People Also Like: ${palStr}\n`;
+    }
+    return extra;
+  };
+
   let report = '### VERIFIED DATABASE NOTE PYRAMIDS & ACCORDS FOR PERFUMES INVOLVED IN THIS CONVERSATION:\n';
   report += 'Use these ground-truth Fragrantica note pyramids to accurately diagnose why the user loved or hated them:\n';
 
@@ -291,6 +330,7 @@ export async function buildMentionedPerfumesDossier(chatHistory) {
       report += `  * Middle Notes: ${(d.middle_notes || []).join(', ') || 'N/A'}\n`;
       report += `  * Base Notes: ${(d.base_notes || []).join(', ') || 'N/A'}\n`;
       report += `  * Dominant Accords: ${(d.accords || []).slice(0, 5).map(a => `${a.name} (${a.score}%)`).join(', ') || 'N/A'}\n`;
+      report += formatSeasonAndPal(d);
     }
   }
 
@@ -307,6 +347,7 @@ export async function buildMentionedPerfumesDossier(chatHistory) {
       report += `  * Middle Notes: ${(d.middle_notes || []).join(', ') || 'N/A'}\n`;
       report += `  * Base Notes: ${(d.base_notes || []).join(', ') || 'N/A'}\n`;
       report += `  * Dominant Accords: ${(d.accords || []).slice(0, 5).map(a => `${a.name} (${a.score}%)`).join(', ') || 'N/A'}\n`;
+      report += formatSeasonAndPal(d);
 
       if (allLikedNotes.size > 0) {
         const dNotes = [...(d.top_notes || []), ...(d.middle_notes || []), ...(d.base_notes || [])].map(n => n.toLowerCase().trim());
