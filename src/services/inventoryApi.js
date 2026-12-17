@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseTelemetry.js';
+import { searchFragrancesBySemanticEmbedding } from './semanticEmbeddingService.js';
 
 // In-memory LRU cache to make repeat page visits 0ms instant
 const pageCache = new Map();
@@ -296,6 +297,20 @@ export async function fetchInventoryPage({
         const passesSizes = !decantSizes || decantSizes.length === 0 || matchesDecantSizes(item, decantSizes, seller);
         return (hasBottle || hasDecant) && passesSizes;
       });
+
+      // Semantic 256-dim embedding fallback when literal name/brand hits < 5 (e.g. "spicy lavender")
+      if (activeData.length < 5 && search.trim().length >= 5) {
+        try {
+          const semanticHits = await searchFragrancesBySemanticEmbedding(search.trim(), pageSize);
+          const seenIds = new Set(activeData.map(x => x.id));
+          for (const hit of semanticHits) {
+            if (!seenIds.has(hit.id)) {
+              activeData.push(hit);
+              seenIds.add(hit.id);
+            }
+          }
+        } catch {}
+      }
 
       const scored = activeData.map(item => ({ item, score: scoreRelevance(item, tokens) }));
 
