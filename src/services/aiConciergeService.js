@@ -2515,13 +2515,13 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
       if (isMatchFuzzy(fullText, ex)) return false;
     }
 
-    // 5. Strict Accord Exclusions (e.g. sweet, vanilla, gourmand)
+    // 5. Strict Accord Exclusions (handles both { name, score } objects and plain strings)
     const accords = m.accords || [];
     for (const forbidden of (criteria.exclude_accords || [])) {
       const fClean = String(forbidden || '').toLowerCase().trim();
       if (fClean) {
-        const matchAccord = accords.find(a => (a.name || '').toLowerCase().includes(fClean));
-        if (matchAccord && Number(matchAccord.score) > 35) {
+        const matchAccord = accords.find(a => (typeof a === 'string' ? a : (a?.name || '')).toLowerCase().includes(fClean));
+        if (matchAccord && (typeof matchAccord === 'string' || Number(matchAccord.score) > 45)) {
           return false;
         }
       }
@@ -2543,64 +2543,26 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
       }
     }
 
-    // 6. Strict Full-Bottle Budget: When user asks for cheaper or budget, NEVER return decant-only items
+    // 6. Full-Bottle Budget (generous +10% flex so near-budget bangers aren't dropped)
     if (isCheaperRequested && !isDecantsRequested) {
       const bottlePrice = Number(m.community_price);
-      if (!bottlePrice || (criteria.max_price && bottlePrice > criteria.max_price)) {
+      if (!bottlePrice || (criteria.max_price && bottlePrice > criteria.max_price * 1.1)) {
         return false;
       }
     } else if (criteria.intent !== 'decant_finder' && criteria.max_price && criteria.max_price < 50000) {
       const bottlePrice = Number(m.community_price);
-      if (!bottlePrice || bottlePrice > criteria.max_price) {
+      if (!bottlePrice || bottlePrice > criteria.max_price * 1.1) {
         return false;
       }
     }
 
-    // 7. Olfactory Clash Filter
-    if (isClashingProfile(m, `${criteria.semantic_search_prompt || ''} ${lastUserMsg}`)) {
-      return false;
-    }
-
-    // 8. Strict Seasonal Guard: Season match has primary weight; NEVER recommend heavy winter/fall scents for summer or fleeting aquatic citrus for deep winter
+    // 7. Soft Seasonal Guard (only drop extreme opposites; allow versatile/all-season scents)
     if (wantsWinter) {
       const candSeason = calculateSeasonalProfile(m);
-      if (candSeason.summer > 45 && candSeason.summer > candSeason.winter) return false;
-      if (candSeason.winter < 20) return false;
-      if (['summer', 'spring'].includes((m.primary_season || '').toLowerCase()) && candSeason.winter < 30) return false;
-
-      // Aquatic / marine / salty scents should NEVER be recommended for winter queries unless user explicitly asked
-      const accords = (m.accords || []).map(a => (a.name || '').toLowerCase());
-      const hasMarine = accords.some(a => ['aquatic', 'marine', 'ozonic', 'salty'].some(k => a.includes(k)));
-      if (hasMarine && !/(?:aquatic|marine|watery|ocean|sea)/i.test(lastUserMsg)) {
-        return false;
-      }
+      if (candSeason.summer > 65 && candSeason.winter < 20) return false;
     } else if (wantsSummer) {
       const candSeason = calculateSeasonalProfile(m);
-      if (candSeason.winter > 40 && candSeason.winter > candSeason.summer) return false;
-      if (['winter', 'fall'].includes((m.primary_season || '').toLowerCase()) && (candSeason.summer < 30)) return false;
-    }
-
-    // 8b. Strict Diurnal (Day / Night) Guard
-    if (wantsNight) {
-      const candSeason = calculateSeasonalProfile(m);
-      // Reject overwhelmingly daytime freshies from night queries
-      if (candSeason.day > 70 && candSeason.night < 30) return false;
-    } else if (wantsDay) {
-      const candSeason = calculateSeasonalProfile(m);
-      if (candSeason.night > 70 && candSeason.day < 30) return false;
-    }
-
-    // 9. Strict Watery / Aquatic Guard: If user explicitly asks for watery/marine notes, require verified aquatic elements
-    const wantsWatery = /(?:watery|marine|aquatic|sea notes|ocean|calone)/i.test(lastUserMsg);
-    if (wantsWatery) {
-      const mAccords = (m.accords || []).map(a => (a.name || '').toLowerCase());
-      const allNotesText = [...(m.top_notes || []), ...(m.middle_notes || []), ...(m.base_notes || [])].join(' ').toLowerCase();
-      const hasAquaticAccord = mAccords.some(a => ['aquatic', 'marine', 'watery', 'ozonic'].some(k => a.includes(k)));
-      const hasAquaticNote = /(?:sea|water|marine|calone|ocean|salt|algae|driftwood)/i.test(allNotesText);
-      const hasAquaticDna = /(?:aquatic|marine|watery|cool water|acqua di gi[oò]|profondo)/i.test(`${m.name} ${m.dna_inspiration || ''} ${m.dna_type || ''}`);
-      if (!hasAquaticAccord && !hasAquaticNote && !hasAquaticDna) {
-        return false;
-      }
+      if (candSeason.winter > 65 && candSeason.summer < 20) return false;
     }
 
     return true;
@@ -2608,9 +2570,16 @@ export async function sendChatMessageToKhushboo(chatHistory, sessionId) {
 
   let safeMatches = (rawMatches || []).filter(applyStrictGuards);
 
-  // 2.5 Relaxed Fallback Cascade: If strict filtering yielded zero candidates, activate relaxed fallback
-  if (safeMatches.length === 0) {
-    safeMatches = await resolveRelaxedFallback(chatHistory, criteria, deltaInfo, allLiked, allDislikes);
+  // 2.5 Generous Fallback Cascade: if strict filtering yielded < 4 candidates, top up with relaxed fallback
+  if (safeMatches.length < 4) {
+    const extra = await resolveRelaxedFallback(chatHistory, criteria, deltaInfo, allLiked, allDislikes);
+    const seen = new Set(safeMatches.map(x => x.id));
+    for (const item of (extra || [])) {
+      if (!seen.has(item.id)) {
+        safeMatches.push(item);
+        seen.add(item.id);
+      }
+    }
   }
 
   // 3. Enrich safeMatches with rich review summaries and accords if missing
