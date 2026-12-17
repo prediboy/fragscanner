@@ -5,13 +5,12 @@ import { sendChatMessageToKhushboo, getOrCreateSessionId, loadSessionHistory, pe
 const INITIAL_MESSAGE = {
   id: 'welcome',
   role: 'assistant',
-  content: "Hi! I'm Khushboo, your fragrance assistant. Looking for a brand, a specific note, or a recommendation based on what you love or hate? Just ask!",
+  content: "Hi! I'm Khushboo — I match you with **in-stock Indian community bottles & decants** using verified Fragrantica notes, accords, longevity, and live seller prices.\n\nTell me your **budget, weather/occasion, or scents you love & hate** (I don't do general trivia — just real stock recommendations!).",
   suggestions: [
-    "Give me all the Ajmal perfumes",
-    "I like Raw by Skinn & citrus, but no direct BDC clones",
-    "Show me cheap decants under ₹250",
-    "Do you have Hawas or Khamrah in stock?",
-    "Best rated winter date night scents under ₹2,500"
+    "Fresh spicy summer office scent under ₹2,500",
+    "I love Sauvage & Hawas, suggest something similar under ₹3,000",
+    "Sweet vanilla winter date night scent (no oud)",
+    "Best cheap decants under ₹250 to try first"
   ]
 };
 
