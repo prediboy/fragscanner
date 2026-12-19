@@ -301,9 +301,8 @@ export default function PowerFilterSidebar({
         </select>
       </div>
 
-      {/* Deal Status Filters (Retail / Bottles Only) */}
-      {!(formats.length === 1 && formats[0] === 'decant') && (
-        <div className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+      {/* Deal Status Filters (Retail & Decants) */}
+      <div className="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">
           <span className="text-[10px] font-mono uppercase font-bold text-slate-400 tracking-wider block">
             Special Lenses
           </span>
@@ -333,7 +332,6 @@ export default function PowerFilterSidebar({
             </button>
           </div>
         </div>
-      )}
 
     </aside>
   );

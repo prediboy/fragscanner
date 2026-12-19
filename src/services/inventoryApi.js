@@ -8,7 +8,7 @@ let cachedPreferred = null;
 let lastPreferredFetch = 0;
 const PREFERRED_CACHE_TTL = 60000;
 
-const FRAGRANCE_SELECT_FIELDS = 'id, name, brand, rating_value, rating_count, collection, concentration, primary_season, longevity, sillage, description, accords, top_notes, middle_notes, base_notes, community_price, has_decants, lowest_decant_price, in_seller_stock, community_sellers, community_decants, dna_type, dna_inspiration, is_price_drop, previous_price, price_change, price_change_percentage, price_change_date, price_change_time, price_updated_at, is_new_arrival, new_arrival_date, discovered_at';
+const FRAGRANCE_SELECT_FIELDS = 'id, name, brand, rating_value, rating_count, collection, concentration, primary_season, longevity, sillage, description, accords, top_notes, middle_notes, base_notes, community_price, has_decants, lowest_decant_price, in_seller_stock, community_sellers, community_decants, decant_comparison, dna_type, dna_inspiration, is_price_drop, previous_price, price_change, price_change_percentage, price_change_date, price_change_time, price_updated_at, is_new_arrival, new_arrival_date, discovered_at';
 
 const ACRONYMS = {
   cdnim: 'club de nuit intense man',
@@ -216,9 +216,17 @@ export async function fetchInventoryPage({
           currentPage: page
         };
       } else if (dealsOnly === 'drops') {
-        query = query.eq('is_price_drop', true).eq('in_seller_stock', true).gt('community_price', 0);
+        if (isDecantOnly) {
+          query = query.eq('has_decants', true).eq('decant_comparison->>is_decant_price_drop', 'true');
+        } else {
+          query = query.eq('is_price_drop', true).eq('in_seller_stock', true).gt('community_price', 0);
+        }
       } else if (dealsOnly === 'new') {
-        query = query.eq('is_new_arrival', true).eq('in_seller_stock', true).gt('community_price', 0);
+        if (isDecantOnly) {
+          query = query.eq('has_decants', true).eq('decant_comparison->>is_decant_new_arrival', 'true');
+        } else {
+          query = query.eq('is_new_arrival', true).eq('in_seller_stock', true).gt('community_price', 0);
+        }
       } else {
         const isDecantOnlySeller = seller === 'iram_perfume' || seller === 'rp_decants';
         // 1. Format Filtering

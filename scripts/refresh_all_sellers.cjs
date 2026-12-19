@@ -415,6 +415,8 @@ async function runMasterRefresh() {
       ? f.community_sellers.filter(s => s && s.seller_id === 'well_scented')
       : [];
     f.community_decants = [];
+    f._prevDecantComp = f.decant_comparison || null;
+    f._hadDecants = !!f.has_decants;
     f.decant_comparison = null;
     f.in_seller_stock = false;
     f.community_price = null;
@@ -2421,6 +2423,39 @@ async function runMasterRefresh() {
           };
         }
       });
+
+      // Compute 8ml / 10ml per-ml rate for decant price drops & new arrivals
+      const rates8to10 = [];
+      if (comp['8ml']?.lowest_price) rates8to10.push(Math.round(comp['8ml'].lowest_price / 8));
+      if (comp['10ml']?.lowest_price) rates8to10.push(Math.round(comp['10ml'].lowest_price / 10));
+      const best8to10Rate = rates8to10.length > 0 ? Math.min(...rates8to10) : null;
+      const prevComp = frag._prevDecantComp || {};
+      const prevRate = prevComp.rate_per_ml || null;
+      const nowIso = new Date().toISOString();
+
+      if (best8to10Rate !== null) {
+        comp.rate_per_ml = best8to10Rate;
+        if (prevRate && best8to10Rate < prevRate) {
+          comp.is_decant_price_drop = true;
+          comp.prev_rate_per_ml = prevRate;
+          comp.decant_drop_amount = prevRate - best8to10Rate;
+          comp.decant_drop_pct = Math.round(((prevRate - best8to10Rate) / prevRate) * 100);
+          comp.decant_drop_date = nowIso;
+        } else if (prevComp.is_decant_price_drop && prevComp.decant_drop_date && (Date.now() - new Date(prevComp.decant_drop_date).getTime() < 3 * 86400000)) {
+          comp.is_decant_price_drop = true;
+          comp.prev_rate_per_ml = prevComp.prev_rate_per_ml;
+          comp.decant_drop_amount = prevComp.decant_drop_amount;
+          comp.decant_drop_pct = prevComp.decant_drop_pct;
+          comp.decant_drop_date = prevComp.decant_drop_date;
+        }
+      }
+      if (!frag._hadDecants) {
+        comp.is_decant_new_arrival = true;
+        comp.decant_new_arrival_date = nowIso;
+      } else if (prevComp.is_decant_new_arrival && prevComp.decant_new_arrival_date && (Date.now() - new Date(prevComp.decant_new_arrival_date).getTime() < 7 * 86400000)) {
+        comp.is_decant_new_arrival = true;
+        comp.decant_new_arrival_date = prevComp.decant_new_arrival_date;
+      }
 
       frag.decant_comparison = comp;
       frag.lowest_decant_price = allPrices.length > 0 ? Math.min(...allPrices) : null;
