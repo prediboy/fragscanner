@@ -829,12 +829,13 @@ export async function fetchDailyDiscovery() {
       const dayIndex = Math.floor(Date.now() / 86400000) % pool.length;
       const frag = pool[dayIndex];
       const topAccords = (frag.accords || []).slice(0, 3).map(a => a.name || a).filter(Boolean).join(', ');
+      const ratingRounded = frag.rating_value ? Number(frag.rating_value).toFixed(2) : null;
       const result = {
         fragrance: frag,
         sellerName: frag.best_bottle_seller || frag.community_sellers?.[0]?.seller_name || 'Community Pick',
         pitch: topAccords
-          ? `Rated ${frag.rating_value}★ on Fragrantica — ${topAccords} gem flying under the radar.`
-          : `Rated ${frag.rating_value}★ on Fragrantica — underrated community bottle in stock.`,
+          ? `Rated ${ratingRounded}★ on Fragrantica — ${topAccords} gem flying under the radar.`
+          : `Rated ${ratingRounded}★ on Fragrantica — underrated community bottle in stock.`,
         isCuratedPick: false
       };
       cachedDailyDiscovery = result;
