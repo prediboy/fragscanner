@@ -141,13 +141,13 @@ export default function CuratedSpotlightHub({
                   )}
                 </div>
                 <p className="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed">
-                  “{dailyDiscovery.pitch}”
-                  {dailyDiscovery.sellerName && (
-                    <span className="text-[11px] font-mono text-amber-700 dark:text-amber-400 ml-1.5 font-semibold">
-                      — {dailyDiscovery.sellerName}
-                    </span>
-                  )}
+                  {dailyDiscovery.pitch}
                 </p>
+                {dailyDiscovery.metaBits && (
+                  <p className="text-[11px] font-mono text-amber-700 dark:text-amber-400 font-medium">
+                    {dailyDiscovery.metaBits}
+                  </p>
+                )}
               </div>
             </div>
 

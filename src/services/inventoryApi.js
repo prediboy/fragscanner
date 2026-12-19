@@ -803,7 +803,6 @@ export async function fetchDailyDiscovery() {
       if (frag && (frag.in_seller_stock || frag.has_decants)) {
         const result = {
           fragrance: frag,
-          sellerName: pick.seller_name,
           pitch: pick.pitch,
           isCuratedPick: true
         };
@@ -829,13 +828,22 @@ export async function fetchDailyDiscovery() {
       const dayIndex = Math.floor(Date.now() / 86400000) % pool.length;
       const frag = pool[dayIndex];
       const topAccords = (frag.accords || []).slice(0, 3).map(a => a.name || a).filter(Boolean).join(', ');
-      const ratingRounded = frag.rating_value ? Number(frag.rating_value).toFixed(2) : null;
+      const descFirstSentence = frag.description
+        ? frag.description.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/)[0]?.trim()
+        : '';
+      const cleanDesc = descFirstSentence && descFirstSentence.length >= 25
+        ? (descFirstSentence.length > 140 ? `${descFirstSentence.slice(0, 137).trim()}...` : descFirstSentence)
+        : '';
+      const metaBits = [
+        topAccords ? `${topAccords}` : '',
+        frag.primary_season ? `${frag.primary_season}` : '',
+        frag.longevity ? `${frag.longevity} longevity` : ''
+      ].filter(Boolean).join(' • ');
+
       const result = {
         fragrance: frag,
-        sellerName: frag.best_bottle_seller || frag.community_sellers?.[0]?.seller_name || 'Community Pick',
-        pitch: topAccords
-          ? `Rated ${ratingRounded}★ on Fragrantica — ${topAccords} gem flying under the radar.`
-          : `Rated ${ratingRounded}★ on Fragrantica — underrated community bottle in stock.`,
+        pitch: cleanDesc || (metaBits ? `Underrated ${frag.rating_value ? Number(frag.rating_value).toFixed(2) : '4.1+'}★ gem — ${metaBits}.` : 'Underrated community gem currently in stock.'),
+        metaBits: cleanDesc ? metaBits : '',
         isCuratedPick: false
       };
       cachedDailyDiscovery = result;

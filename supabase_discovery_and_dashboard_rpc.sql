@@ -142,44 +142,50 @@ AS $$
       AND COALESCE(NULLIF(e->>'perfume_name', ''), NULLIF(e->>'fragrance_name', ''), NULLIF(e->>'name', '')) IS NOT NULL
   ),
   top_cards AS (
-    SELECT
-      name,
-      MAX(brand) AS brand,
-      MAX(format) AS format,
-      COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:card_click')::int AS views,
-      COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click'))::int AS whatsapp_clicks,
-      ROUND(AVG(price_num))::int AS avg_price
-    FROM perfume_events
-    GROUP BY name
-    HAVING COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:card_click') > 0
+    SELECT * FROM (
+      SELECT
+        name,
+        MAX(brand) AS brand,
+        MAX(format) AS format,
+        COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:card_click')::int AS views,
+        COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click'))::int AS whatsapp_clicks,
+        ROUND(AVG(price_num))::int AS avg_price
+      FROM perfume_events
+      GROUP BY name
+    ) sub
+    WHERE views > 0
     ORDER BY views DESC, whatsapp_clicks DESC
     LIMIT 40
   ),
   top_bottles AS (
-    SELECT
-      name,
-      MAX(brand) AS brand,
-      COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click'))::int AS clicks,
-      COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:card_click')::int AS views,
-      ROUND(AVG(price_num) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click')))::int AS avg_price
-    FROM perfume_events
-    WHERE format = 'bottle'
-    GROUP BY name
-    HAVING COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click')) > 0
+    SELECT * FROM (
+      SELECT
+        name,
+        MAX(brand) AS brand,
+        COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click'))::int AS clicks,
+        COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:card_click')::int AS views,
+        ROUND(AVG(price_num) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click')))::int AS avg_price
+      FROM perfume_events
+      WHERE format = 'bottle'
+      GROUP BY name
+    ) sub
+    WHERE clicks > 0
     ORDER BY clicks DESC
     LIMIT 40
   ),
   top_decants AS (
-    SELECT
-      name,
-      MAX(brand) AS brand,
-      COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click'))::int AS clicks,
-      COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:card_click')::int AS views,
-      ROUND(AVG(price_num) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click')))::int AS avg_price
-    FROM perfume_events
-    WHERE format = 'decant'
-    GROUP BY name
-    HAVING COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click')) > 0
+    SELECT * FROM (
+      SELECT
+        name,
+        MAX(brand) AS brand,
+        COUNT(*) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click'))::int AS clicks,
+        COUNT(*) FILTER (WHERE umbrella_title = 'EVENT:card_click')::int AS views,
+        ROUND(AVG(price_num) FILTER (WHERE umbrella_title IN ('EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click')))::int AS avg_price
+      FROM perfume_events
+      WHERE format = 'decant'
+      GROUP BY name
+    ) sub
+    WHERE clicks > 0
     ORDER BY clicks DESC
     LIMIT 40
   ),
