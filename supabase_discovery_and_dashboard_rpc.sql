@@ -20,6 +20,49 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_discoveries_unique_approved_date
   ON daily_discoveries (discovery_date)
   WHERE status = 'approved';
 
+ALTER TABLE daily_discoveries
+  ADD COLUMN IF NOT EXISTS votes_count int NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS seller_count int NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS clicks_30d int NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS discovery_votes (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  discovery_id bigint NOT NULL REFERENCES daily_discoveries(id) ON DELETE CASCADE,
+  voter_name text NOT NULL,
+  vote_weight int NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (discovery_id, voter_name)
+);
+
+ALTER TABLE discovery_votes ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE tablename = 'discovery_votes' AND policyname = 'Allow public read discovery_votes'
+  ) THEN
+    CREATE POLICY "Allow public read discovery_votes"
+      ON discovery_votes FOR SELECT
+      USING (true);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE tablename = 'discovery_votes' AND policyname = 'Allow insert discovery_votes'
+  ) THEN
+    CREATE POLICY "Allow insert discovery_votes"
+      ON discovery_votes FOR INSERT
+      WITH CHECK (true);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE tablename = 'discovery_votes' AND policyname = 'Allow delete discovery_votes'
+  ) THEN
+    CREATE POLICY "Allow delete discovery_votes"
+      ON discovery_votes FOR DELETE
+      USING (true);
+  END IF;
+END $$;
+
 ALTER TABLE daily_discoveries ENABLE ROW LEVEL SECURITY;
 
 DO $$
@@ -361,5 +404,187 @@ BEGIN
     'is_curated_pick', COALESCE(pick.seller_name, '') <> 'Auto-Curated',
     'fragrance', frag
   );
+END;
+$$;
+
+
+-- 4. Non-anonymous Seller + FragSeeker Voting RPC (toggles 1 vote per voter per item)
+CREATE OR REPLACE FUNCTION vote_discovery(p_discovery_id bigint, p_voter_name text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  clean_voter text := trim(COALESCE(p_voter_name, ''));
+  existing_id bigint;
+  weight int;
+  new_total int;
+BEGIN
+  IF clean_voter = '' OR lower(clean_voter) IN ('anon', 'anonymous') THEN
+    RAISE EXCEPTION 'Verified seller name or FragSeeker identity required to vote';
+  END IF;
+
+  weight := CASE WHEN lower(clean_voter) = 'fragseeker' THEN 2 ELSE 1 END;
+
+  SELECT id INTO existing_id
+  FROM discovery_votes
+  WHERE discovery_id = p_discovery_id
+    AND lower(voter_name) = lower(clean_voter)
+  LIMIT 1;
+
+  IF existing_id IS NOT NULL THEN
+    DELETE FROM discovery_votes WHERE id = existing_id;
+  ELSE
+    INSERT INTO discovery_votes (discovery_id, voter_name, vote_weight)
+    VALUES (p_discovery_id, clean_voter, weight)
+    ON CONFLICT (discovery_id, voter_name) DO NOTHING;
+  END IF;
+
+  SELECT COALESCE(SUM(vote_weight), 0)::int INTO new_total
+  FROM discovery_votes
+  WHERE discovery_id = p_discovery_id;
+
+  UPDATE daily_discoveries
+  SET votes_count = new_total
+  WHERE id = p_discovery_id;
+
+  RETURN jsonb_build_object(
+    'discovery_id', p_discovery_id,
+    'votes_count', new_total,
+    'voted', existing_id IS NULL
+  );
+END;
+$$;
+
+
+-- 5. Build 20-Day Pipeline: Unclicked (30d) + Most Sellers + 4.0★+ (FragSeeker editorial vote)
+CREATE OR REPLACE FUNCTION seed_discovery_pipeline(p_days int DEFAULT 20)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  today_ist date := (now() AT TIME ZONE 'Asia/Kolkata')::date;
+  target_date date;
+  d_offset int := 0;
+  inserted_count int := 0;
+  cand record;
+  accords_text text;
+  desc_first text;
+  generated_pitch text;
+  new_disc_id bigint;
+BEGIN
+  FOR d_offset IN 0..(p_days - 1) LOOP
+    target_date := today_ist + d_offset;
+
+    -- Skip days that already have an approved discovery
+    IF EXISTS (
+      SELECT 1 FROM daily_discoveries
+      WHERE discovery_date = target_date AND status = 'approved'
+    ) THEN
+      CONTINUE;
+    END IF;
+
+    -- Pick highest-seller, least-clicked (unclicked) 4.0★+ in-stock fragrance not used in last 30 days
+    SELECT
+      f.id,
+      f.name,
+      f.brand,
+      f.rating_value,
+      f.description,
+      f.accords,
+      f.longevity,
+      jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb))::int AS seller_cnt,
+      COALESCE(c.clicks, 0)::int AS click_cnt
+    INTO cand
+    FROM fragrances f
+    LEFT JOIN (
+      SELECT
+        lower(trim(COALESCE(w.liked_perfumes->0->>'perfume_name', w.liked_perfumes->0->>'fragrance_name', w.liked_perfumes->0->>'name', ''))) AS pname,
+        COUNT(*)::int AS clicks
+      FROM wardrobe_logs w
+      WHERE w.created_at >= now() - interval '30 days'
+        AND w.umbrella_title IN ('EVENT:card_click', 'EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click')
+      GROUP BY 1
+    ) c ON c.pname = lower(trim(f.name))
+    WHERE f.in_seller_stock = true
+      AND f.rating_value >= 4.0
+      AND f.rating_count >= 30
+      AND f.community_price > 0
+      AND jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb)) >= 2
+      AND NOT EXISTS (
+        SELECT 1 FROM daily_discoveries prev
+        WHERE prev.fragrance_id = f.id
+          AND prev.status IN ('approved', 'pending')
+          AND (prev.discovery_date IS NULL OR prev.discovery_date >= (today_ist - 30))
+      )
+    ORDER BY click_cnt ASC, seller_cnt DESC, f.rating_value DESC
+    LIMIT 1;
+
+    IF cand IS NULL THEN
+      EXIT;
+    END IF;
+
+    SELECT string_agg(COALESCE(elem->>'name', trim(both '"' from elem::text)), ', ')
+    INTO accords_text
+    FROM (
+      SELECT elem
+      FROM jsonb_array_elements(COALESCE(cand.accords, '[]'::jsonb)) AS elem
+      LIMIT 3
+    ) a;
+
+    desc_first := NULLIF(trim(split_part(regexp_replace(COALESCE(cand.description, ''), '\s+', ' ', 'g'), '.', 1)), '');
+    IF desc_first IS NOT NULL AND length(desc_first) >= 25 THEN
+      generated_pitch := CASE
+        WHEN length(desc_first) > 140 THEN left(desc_first, 137) || '...'
+        ELSE desc_first || '.'
+      END;
+    ELSE
+      generated_pitch := 'Carried by ' || cand.seller_cnt || ' sellers yet flying under the radar — '
+        || to_char(cand.rating_value, 'FM9.00') || '★'
+        || CASE WHEN COALESCE(accords_text, '') <> '' THEN ' (' || accords_text || ')' ELSE '' END
+        || '.';
+    END IF;
+
+    INSERT INTO daily_discoveries (
+      discovery_date,
+      fragrance_id,
+      fragrance_name,
+      brand,
+      seller_name,
+      pitch,
+      rating_value,
+      status,
+      approved_at,
+      votes_count,
+      seller_count,
+      clicks_30d
+    )
+    VALUES (
+      target_date,
+      cand.id,
+      cand.name,
+      COALESCE(cand.brand, ''),
+      'FragSeeker',
+      generated_pitch,
+      cand.rating_value,
+      'approved',
+      now(),
+      2,
+      cand.seller_cnt,
+      cand.click_cnt
+    )
+    ON CONFLICT (discovery_date) WHERE status = 'approved' DO NOTHING
+    RETURNING id INTO new_disc_id;
+
+    IF new_disc_id IS NOT NULL THEN
+      INSERT INTO discovery_votes (discovery_id, voter_name, vote_weight)
+      VALUES (new_disc_id, 'FragSeeker', 2)
+      ON CONFLICT (discovery_id, voter_name) DO NOTHING;
+      inserted_count := inserted_count + 1;
+    END IF;
+  END LOOP;
+
+  RETURN jsonb_build_object('seeded_days', inserted_count, 'start_date_ist', today_ist);
 END;
 $$;
