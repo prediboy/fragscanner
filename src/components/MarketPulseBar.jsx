@@ -182,7 +182,6 @@ export default function MarketPulseBar({
         <button
           onClick={() => {
             if (isDecantMode) {
-              // Switch toggle OFF: switch to Full Bottles and Testers
               setFilterState(prev => ({
                 ...prev,
                 formats: ['retail', 'tester'],
@@ -191,7 +190,6 @@ export default function MarketPulseBar({
               }));
               setQuickFilterTab('all');
             } else {
-              // Switch toggle ON: switch to Decants with 8ml & 10ml selected by default!
               setFilterState(prev => ({
                 ...prev,
                 formats: ['decant'],
@@ -209,10 +207,27 @@ export default function MarketPulseBar({
           title={isDecantMode ? 'Decants mode is ON. Click to switch to Full Bottles' : 'Click to switch to Decants mode'}
         >
           <FlaskConical className="w-3.5 h-3.5" />
-          <span>Show Decants Only ({counts.decants || 1783})</span>
+          <span>Decants ({counts.decants || 1783})</span>
           {isDecantMode && (
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 ml-0.5 animate-pulse" />
           )}
+        </button>
+
+        <span className="hidden sm:inline-block h-5 w-px bg-slate-200 dark:bg-[#262B3D] mx-0.5 shrink-0" />
+
+        {/* Thin Filter Strip: All | Price Drop | New Arrivals */}
+        <button
+          onClick={() => {
+            setQuickFilterTab(isDecantMode ? 'decants' : 'all');
+            setFilterState(prev => ({ ...prev, dealsOnly: null }));
+          }}
+          className={`px-3 py-1.5 rounded-full whitespace-nowrap transition-all shrink-0 text-xs font-medium cursor-pointer ${
+            !dealsOnly
+              ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950 font-bold shadow-2xs'
+              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 border border-slate-200 dark:border-[#262B3D]'
+          }`}
+        >
+          All
         </button>
 
         {/* 3. Price Drop (Context-Aware: Bottles or 8/10ml Decants /ml) */}
@@ -226,10 +241,10 @@ export default function MarketPulseBar({
                 setFilterState(prev => ({ ...prev, dealsOnly: 'drops' }));
               }
             }}
-            className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
+            className={`px-3 py-1.5 rounded-full whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 text-xs font-medium cursor-pointer border ${
               dealsOnly === 'drops'
-                ? 'bg-emerald-600 text-white font-bold shadow-2xs'
-                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
+                ? 'bg-emerald-600 text-white border-emerald-600 font-bold shadow-2xs'
+                : 'border-slate-200 dark:border-[#262B3D] text-emerald-600 dark:text-emerald-400 hover:border-emerald-500'
             }`}
             title={dealsOnly === 'drops' ? 'Click to clear price drop filter' : 'Filter by verified price drops'}
           >
@@ -248,10 +263,10 @@ export default function MarketPulseBar({
                 setFilterState(prev => ({ ...prev, dealsOnly: 'new' }));
               }
             }}
-            className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
+            className={`px-3 py-1.5 rounded-full whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 text-xs font-medium cursor-pointer border ${
               dealsOnly === 'new'
-                ? 'bg-amber-500 text-white font-bold shadow-2xs'
-                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
+                ? 'bg-amber-500 text-white border-amber-500 font-bold shadow-2xs'
+                : 'border-slate-200 dark:border-[#262B3D] text-amber-600 dark:text-amber-400 hover:border-amber-500'
             }`}
             title={dealsOnly === 'new' ? 'Click to clear new arrivals filter' : 'Filter by new arrivals'}
           >
