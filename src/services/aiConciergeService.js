@@ -3,7 +3,7 @@ import { evaluateOlfactoryMatch, evaluateOlfactoryMatchWithVectors, calculateSea
 import { searchFragrancesBySemanticEmbedding } from './semanticEmbeddingService.js';
 import { FragranticaRecommender } from './fragranticaRecommender.js';
 
-const GEMINI_KEY = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GEMINI_API_KEY) || (typeof process !== 'undefined' && (process.env.VITE_GEMINI_API_KEY || process.env.GEMINI_API_KEY)) || '';
+const GEMINI_KEY = (typeof process !== 'undefined' && process.env?.GEMINI_API_KEY) || '';
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 function levenshtein(a, b) {
@@ -365,15 +365,7 @@ export async function buildMentionedPerfumesDossier(chatHistory) {
 
 export function getAvailableGeminiKeys() {
   const keys = [];
-  if (typeof import.meta !== 'undefined' && import.meta.env) {
-    if (import.meta.env.VITE_GEMINI_API_KEY) keys.push(import.meta.env.VITE_GEMINI_API_KEY);
-    if (import.meta.env.VITE_GEMINI_KEY2) keys.push(import.meta.env.VITE_GEMINI_KEY2);
-    if (import.meta.env.GEMINI_API_KEY) keys.push(import.meta.env.GEMINI_API_KEY);
-    if (import.meta.env.GEMINI_KEY2) keys.push(import.meta.env.GEMINI_KEY2);
-  }
   if (typeof process !== 'undefined' && process.env) {
-    if (process.env.VITE_GEMINI_API_KEY) keys.push(process.env.VITE_GEMINI_API_KEY);
-    if (process.env.VITE_GEMINI_KEY2) keys.push(process.env.VITE_GEMINI_KEY2);
     if (process.env.GEMINI_API_KEY) keys.push(process.env.GEMINI_API_KEY);
     if (process.env.GEMINI_KEY2) keys.push(process.env.GEMINI_KEY2);
   }

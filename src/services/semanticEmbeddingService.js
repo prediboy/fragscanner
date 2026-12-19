@@ -13,11 +13,8 @@ import { supabase } from '../lib/supabaseTelemetry.js';
 
 function getGeminiKeys() {
   const keys = [
-    typeof import.meta !== 'undefined' ? import.meta.env?.VITE_GEMINI_API_KEY : '',
-    typeof import.meta !== 'undefined' ? import.meta.env?.VITE_GEMINI_KEY2 : '',
     typeof process !== 'undefined' ? process.env?.GEMINI_API_KEY : '',
-    typeof process !== 'undefined' ? process.env?.GEMINI_KEY2 : '',
-    typeof process !== 'undefined' ? process.env?.VITE_GEMINI_API_KEY : ''
+    typeof process !== 'undefined' ? process.env?.GEMINI_KEY2 : ''
   ];
   return [...new Set(keys.filter(Boolean))];
 }
