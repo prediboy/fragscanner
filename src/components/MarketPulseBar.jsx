@@ -215,8 +215,7 @@ export default function MarketPulseBar({
           )}
         </button>
 
-        {/* 3. Price Drop (Only in Retail / Bottles Mode, Togglable) */}
-        {!isDecantMode && (
+        {/* 3. Price Drop (Context-Aware: Bottles or 8/10ml Decants /ml) */}
           <button
             onClick={() => {
               if (dealsOnly === 'drops') {
@@ -232,15 +231,13 @@ export default function MarketPulseBar({
                 ? 'bg-emerald-600 text-white font-bold shadow-2xs'
                 : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
             }`}
-            title={dealsOnly === 'drops' ? 'Click to show all full bottles & testers' : 'Filter by verified price drops'}
+            title={dealsOnly === 'drops' ? 'Click to clear price drop filter' : 'Filter by verified price drops'}
           >
             <TrendingDown className="w-3.5 h-3.5" />
-            <span>Price Drop ({counts.drops ?? 0})</span>
+            <span>{isDecantMode ? 'Decant Drops (/ml)' : `Price Drop (${counts.drops ?? 0})`}</span>
           </button>
-        )}
 
-        {/* 4. New Arrivals (Only in Retail / Bottles Mode, Togglable) */}
-        {!isDecantMode && (
+        {/* 4. New Arrivals (Context-Aware: Bottles or Decants) */}
           <button
             onClick={() => {
               if (dealsOnly === 'new') {
@@ -256,12 +253,11 @@ export default function MarketPulseBar({
                 ? 'bg-amber-500 text-white font-bold shadow-2xs'
                 : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
             }`}
-            title={dealsOnly === 'new' ? 'Click to show all full bottles & testers' : 'Filter by new arrivals'}
+            title={dealsOnly === 'new' ? 'Click to clear new arrivals filter' : 'Filter by new arrivals'}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>New Arrivals ({counts.newArrivals ?? 0})</span>
+            <span>{isDecantMode ? 'New Decants' : `New Arrivals (${counts.newArrivals ?? 0})`}</span>
           </button>
-        )}
       </div>
 
       {/* Immediate Decant Size Choice Bar (Appears whenever Show Decants Only switch is ON) */}
