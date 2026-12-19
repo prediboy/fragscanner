@@ -483,12 +483,18 @@ BEGIN
 
   WITH click_counts AS (
     SELECT
-      lower(trim(COALESCE(w.liked_perfumes->0->>'perfume_name', w.liked_perfumes->0->>'fragrance_name', w.liked_perfumes->0->>'name', ''))) AS pname,
-      COUNT(*)::int AS clicks
-    FROM wardrobe_logs w
-    WHERE w.created_at >= now() - interval '30 days'
-      AND w.umbrella_title IN ('EVENT:card_click', 'EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click')
-    GROUP BY 1
+      pname,
+      clicks,
+      RANK() OVER (ORDER BY clicks DESC) AS click_rank
+    FROM (
+      SELECT
+        lower(trim(COALESCE(w.liked_perfumes->0->>'perfume_name', w.liked_perfumes->0->>'fragrance_name', w.liked_perfumes->0->>'name', ''))) AS pname,
+        COUNT(*)::int AS clicks
+      FROM wardrobe_logs w
+      WHERE w.created_at >= now() - interval '30 days'
+        AND w.umbrella_title = 'EVENT:card_click'
+      GROUP BY 1
+    ) raw_clicks
   ),
   ranked AS (
     SELECT
@@ -529,6 +535,8 @@ BEGIN
       AND f.community_price > 0
       AND f.community_price < 4500
       AND jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb)) >= 3
+      AND COALESCE(c.clicks, 0) <= 10
+      AND COALESCE(c.click_rank, 999999) > 50
       AND NOT EXISTS (
         SELECT 1 FROM daily_discoveries prev
         WHERE prev.fragrance_id = f.id
@@ -587,12 +595,27 @@ END;
 $$;
 
 
--- 6. Ultra-slim candidate search RPC (< 1 KB egress): 4.0★+ in-stock scents carried by at least 3 sellers
+-- 6. Ultra-slim candidate search RPC (< 1 KB egress): >4.0★, <₹4,500, >=3 sellers, <=10 card clicks & not top 50
 CREATE OR REPLACE FUNCTION search_discovery_candidates(p_query text)
 RETURNS jsonb
 LANGUAGE sql
 STABLE
 AS $$
+  WITH click_counts AS (
+    SELECT
+      pname,
+      clicks,
+      RANK() OVER (ORDER BY clicks DESC) AS click_rank
+    FROM (
+      SELECT
+        lower(trim(COALESCE(w.liked_perfumes->0->>'perfume_name', w.liked_perfumes->0->>'fragrance_name', w.liked_perfumes->0->>'name', ''))) AS pname,
+        COUNT(*)::int AS clicks
+      FROM wardrobe_logs w
+      WHERE w.created_at >= now() - interval '30 days'
+        AND w.umbrella_title = 'EVENT:card_click'
+      GROUP BY 1
+    ) raw_clicks
+  )
   SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
   FROM (
     SELECT
@@ -602,11 +625,14 @@ AS $$
       f.rating_value,
       jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb))::int AS seller_count
     FROM fragrances f
+    LEFT JOIN click_counts c ON c.pname = lower(trim(f.name))
     WHERE f.in_seller_stock = true
       AND f.rating_value > 4.0
       AND f.community_price > 0
       AND f.community_price < 4500
       AND jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb)) >= 3
+      AND COALESCE(c.clicks, 0) <= 10
+      AND COALESCE(c.click_rank, 999999) > 50
       AND (
         f.name ILIKE '%' || trim(p_query) || '%'
         OR f.brand ILIKE '%' || trim(p_query) || '%'
