@@ -21,18 +21,29 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_discoveries_unique_approved_date
   WHERE status = 'approved';
 
 ALTER TABLE daily_discoveries
-  ADD COLUMN IF NOT EXISTS votes_count int NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS votes_count numeric NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS seller_count int NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS clicks_30d int NOT NULL DEFAULT 0;
+
+ALTER TABLE daily_discoveries
+  ALTER COLUMN votes_count TYPE numeric USING votes_count::numeric;
 
 CREATE TABLE IF NOT EXISTS discovery_votes (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   discovery_id bigint NOT NULL REFERENCES daily_discoveries(id) ON DELETE CASCADE,
   voter_name text NOT NULL,
-  vote_weight int NOT NULL DEFAULT 1,
+  vote_weight numeric NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (discovery_id, voter_name)
 );
+
+ALTER TABLE discovery_votes
+  ALTER COLUMN vote_weight TYPE numeric USING vote_weight::numeric;
+
+-- Normalize any existing FragSeeker votes to 0.5
+UPDATE discovery_votes SET vote_weight = 0.5 WHERE lower(voter_name) = 'fragseeker';
+UPDATE daily_discoveries d
+SET votes_count = COALESCE((SELECT SUM(v.vote_weight) FROM discovery_votes v WHERE v.discovery_id = d.id), 0);
 
 ALTER TABLE discovery_votes ENABLE ROW LEVEL SECURITY;
 
@@ -311,9 +322,9 @@ BEGIN
     RETURNING fragrance_id, pitch, discovery_date, seller_name
     INTO pick;
 
-    -- 3. If leaderboard was empty, seed 20 candidates and promote #1
+  -- 3. If leaderboard was empty, seed 200 candidates and promote #1
     IF pick IS NULL THEN
-      PERFORM seed_discovery_pipeline(20);
+      PERFORM seed_discovery_pipeline(200);
       UPDATE daily_discoveries
       SET status = 'approved',
           discovery_date = today_ist,
@@ -400,14 +411,14 @@ AS $$
 DECLARE
   clean_voter text := trim(COALESCE(p_voter_name, ''));
   existing_id bigint;
-  weight int;
-  new_total int;
+  weight numeric;
+  new_total numeric;
 BEGIN
   IF clean_voter = '' OR lower(clean_voter) IN ('anon', 'anonymous') THEN
     RAISE EXCEPTION 'Verified seller name or FragSeeker identity required to vote';
   END IF;
 
-  weight := CASE WHEN lower(clean_voter) = 'fragseeker' THEN 2 ELSE 1 END;
+  weight := CASE WHEN lower(clean_voter) = 'fragseeker' THEN 0.5 ELSE 1 END;
 
   SELECT id INTO existing_id
   FROM discovery_votes
@@ -423,7 +434,7 @@ BEGIN
     ON CONFLICT (discovery_id, voter_name) DO NOTHING;
   END IF;
 
-  SELECT COALESCE(SUM(vote_weight), 0)::int INTO new_total
+  SELECT COALESCE(SUM(vote_weight), 0)::numeric INTO new_total
   FROM discovery_votes
   WHERE discovery_id = p_discovery_id;
 
@@ -440,8 +451,8 @@ END;
 $$;
 
 
--- 5. Build Open Leaderboard Pipeline: Least-clicked + All-weather preferred + Most sellers + 4.0★+
-CREATE OR REPLACE FUNCTION seed_discovery_pipeline(p_days int DEFAULT 20)
+-- 5. Build 200-Gem Open Leaderboard Pipeline: Least-clicked + All-weather preferred + >=3 sellers + >4.0★ + <₹4,500
+CREATE OR REPLACE FUNCTION seed_discovery_pipeline(p_days int DEFAULT 200)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -504,9 +515,10 @@ BEGIN
       GROUP BY 1
     ) c ON c.pname = lower(trim(f.name))
     WHERE f.in_seller_stock = true
-      AND f.rating_value >= 4.0
+      AND f.rating_value > 4.0
       AND f.rating_count >= 30
       AND f.community_price > 0
+      AND f.community_price < 4500
       AND jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb)) >= 3
       AND NOT EXISTS (
         SELECT 1 FROM daily_discoveries prev
@@ -564,7 +576,7 @@ BEGIN
       generated_pitch,
       cand.rating_value,
       'pending',
-      2,
+      0.5,
       cand.seller_cnt,
       cand.click_cnt
     )
@@ -572,7 +584,7 @@ BEGIN
 
     IF new_disc_id IS NOT NULL THEN
       INSERT INTO discovery_votes (discovery_id, voter_name, vote_weight)
-      VALUES (new_disc_id, 'FragSeeker', 2)
+      VALUES (new_disc_id, 'FragSeeker', 0.5)
       ON CONFLICT (discovery_id, voter_name) DO NOTHING;
       inserted_count := inserted_count + 1;
     END IF;
@@ -599,7 +611,9 @@ AS $$
       jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb))::int AS seller_count
     FROM fragrances f
     WHERE f.in_seller_stock = true
-      AND f.rating_value >= 4.0
+      AND f.rating_value > 4.0
+      AND f.community_price > 0
+      AND f.community_price < 4500
       AND jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb)) >= 3
       AND (
         f.name ILIKE '%' || trim(p_query) || '%'
