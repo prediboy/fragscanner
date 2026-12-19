@@ -295,6 +295,12 @@ BEGIN
       FROM daily_discoveries d
       WHERE d.status = 'pending'
         AND d.discovery_date IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM daily_discoveries prev
+          WHERE prev.fragrance_id = d.fragrance_id
+            AND prev.status = 'approved'
+            AND prev.discovery_date >= (today_ist - 200)
+        )
       ORDER BY d.votes_count DESC, d.clicks_30d ASC, d.seller_count DESC, d.rating_value DESC NULLS LAST, d.created_at ASC
       LIMIT 1
     )
@@ -317,6 +323,12 @@ BEGIN
         FROM daily_discoveries d
         WHERE d.status = 'pending'
           AND d.discovery_date IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM daily_discoveries prev
+            WHERE prev.fragrance_id = d.fragrance_id
+              AND prev.status = 'approved'
+              AND prev.discovery_date >= (today_ist - 200)
+          )
         ORDER BY d.votes_count DESC, d.clicks_30d ASC, d.seller_count DESC, d.rating_value DESC NULLS LAST, d.created_at ASC
         LIMIT 1
       )
@@ -500,7 +512,7 @@ BEGIN
         SELECT 1 FROM daily_discoveries prev
         WHERE prev.fragrance_id = f.id
           AND prev.status IN ('approved', 'pending')
-          AND (prev.discovery_date IS NULL OR prev.discovery_date >= (today_ist - 30))
+          AND (prev.discovery_date IS NULL OR prev.discovery_date >= (today_ist - 200))
       )
     ORDER BY click_cnt ASC, is_all_weather DESC, seller_cnt DESC, f.rating_value DESC
     LIMIT 1;

@@ -161,7 +161,7 @@ export default function CuratedSpotlightHub({
                 </div>
               )}
               <button
-                onClick={() => onSelectFragrance && onSelectFragrance(dailyDiscovery.fragrance)}
+                onClick={() => onSelectFragrance && onSelectFragrance({ ...dailyDiscovery.fragrance, _fromDiscovery: true })}
                 className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-600 text-white dark:text-slate-950 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <span>Explore Gem</span>

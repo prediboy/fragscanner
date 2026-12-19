@@ -553,7 +553,8 @@ export default function App() {
                       fragranceName: selected.name,
                       brand: selected.brand,
                       price: selected.community_price || selected.price,
-                      format: selected.format || (selected.has_decants && !selected.in_seller_stock ? 'decant' : 'bottle')
+                      format: selected.format || (selected.has_decants && !selected.in_seller_stock ? 'decant' : 'bottle'),
+                      placement: selected._fromDiscovery ? 'daily_discovery' : 'catalog'
                     });
                   }
                   const detail = await fetchFragranceDetail(selected.id);

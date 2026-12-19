@@ -412,7 +412,8 @@ export async function logFragranceCardClick({
   fragranceName = '',
   brand = '',
   price = null,
-  format = 'bottle'
+  format = 'bottle',
+  placement = null
 }) {
   if (!supabase) return;
   try {
@@ -421,13 +422,14 @@ export async function logFragranceCardClick({
     const payload = {
       session_id: sessionId,
       umbrella_title: 'EVENT:card_click',
-      umbrella_season: `${format}|source:${acq.source}`,
+      umbrella_season: `${format}|source:${acq.source}${placement ? `|${placement}` : ''}`,
       liked_perfumes: [{
         event: 'card_click',
         name: fragranceName,
         brand: brand,
         price: price,
         format: format,
+        placement: placement || 'catalog',
         source: acq.source,
         referrer: acq.referrer,
         timestamp: new Date().toISOString()
