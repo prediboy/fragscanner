@@ -783,13 +783,28 @@ export async function fetchDailyDiscovery() {
   if (!supabase) return null;
 
   try {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    // Prefer server-side IST (Asia/Kolkata) pipeline persisted in daily_discoveries
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc('get_daily_discovery');
+    if (!rpcErr && rpcRes && rpcRes.fragrance) {
+      const result = {
+        fragrance: rpcRes.fragrance,
+        pitch: rpcRes.pitch,
+        metaBits: rpcRes.meta_bits || '',
+        discoveryDate: rpcRes.discovery_date,
+        isCuratedPick: Boolean(rpcRes.is_curated_pick)
+      };
+      cachedDailyDiscovery = result;
+      lastDiscoveryFetch = now;
+      return result;
+    }
+
+    // Fallback using IST date if get_daily_discovery RPC is not yet deployed
+    const todayIst = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const { data: scheduled, error: discErr } = await supabase
       .from('daily_discoveries')
-      .select('fragrance_id, seller_name, pitch, discovery_date')
+      .select('fragrance_id, pitch, discovery_date')
       .eq('status', 'approved')
-      .lte('discovery_date', todayStr)
-      .order('discovery_date', { ascending: false })
+      .eq('discovery_date', todayIst)
       .limit(1);
 
     if (!discErr && scheduled && scheduled.length > 0) {
@@ -804,51 +819,13 @@ export async function fetchDailyDiscovery() {
         const result = {
           fragrance: frag,
           pitch: pick.pitch,
+          discoveryDate: pick.discovery_date,
           isCuratedPick: true
         };
         cachedDailyDiscovery = result;
         lastDiscoveryFetch = now;
         return result;
       }
-    }
-
-    // Deterministic daily underrated fallback (4.1★+, 50..2500 ratings, in stock)
-    const { data: pool, error: poolErr } = await supabase
-      .from('fragrances')
-      .select(FRAGRANCE_SELECT_FIELDS)
-      .eq('in_seller_stock', true)
-      .gte('rating_value', 4.1)
-      .gte('rating_count', 50)
-      .lte('rating_count', 2500)
-      .gt('community_price', 0)
-      .order('rating_value', { ascending: false })
-      .limit(30);
-
-    if (!poolErr && pool && pool.length > 0) {
-      const dayIndex = Math.floor(Date.now() / 86400000) % pool.length;
-      const frag = pool[dayIndex];
-      const topAccords = (frag.accords || []).slice(0, 3).map(a => a.name || a).filter(Boolean).join(', ');
-      const descFirstSentence = frag.description
-        ? frag.description.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/)[0]?.trim()
-        : '';
-      const cleanDesc = descFirstSentence && descFirstSentence.length >= 25
-        ? (descFirstSentence.length > 140 ? `${descFirstSentence.slice(0, 137).trim()}...` : descFirstSentence)
-        : '';
-      const metaBits = [
-        topAccords ? `${topAccords}` : '',
-        frag.primary_season ? `${frag.primary_season}` : '',
-        frag.longevity ? `${frag.longevity} longevity` : ''
-      ].filter(Boolean).join(' • ');
-
-      const result = {
-        fragrance: frag,
-        pitch: cleanDesc || (metaBits ? `Underrated ${frag.rating_value ? Number(frag.rating_value).toFixed(2) : '4.1+'}★ gem — ${metaBits}.` : 'Underrated community gem currently in stock.'),
-        metaBits: cleanDesc ? metaBits : '',
-        isCuratedPick: false
-      };
-      cachedDailyDiscovery = result;
-      lastDiscoveryFetch = now;
-      return result;
     }
 
     return null;

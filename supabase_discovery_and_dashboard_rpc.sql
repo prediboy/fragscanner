@@ -16,6 +16,10 @@ CREATE TABLE IF NOT EXISTS daily_discoveries (
 CREATE INDEX IF NOT EXISTS idx_daily_discoveries_date_status
   ON daily_discoveries (discovery_date, status);
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_discoveries_unique_approved_date
+  ON daily_discoveries (discovery_date)
+  WHERE status = 'approved';
+
 ALTER TABLE daily_discoveries ENABLE ROW LEVEL SECURITY;
 
 DO $$
@@ -211,4 +215,151 @@ AS $$
     'top_decants', COALESCE((SELECT jsonb_agg(row_to_json(top_decants)) FROM top_decants), '[]'::jsonb),
     'daily_velocity', COALESCE((SELECT jsonb_agg(row_to_json(daily_velocity)) FROM daily_velocity), '[]'::jsonb)
   );
+$$;
+
+
+-- 3. Server-side IST (Asia/Kolkata) Scent Discovery of the Day pipeline (persisted in daily_discoveries)
+CREATE OR REPLACE FUNCTION get_daily_discovery()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  today_ist date := (now() AT TIME ZONE 'Asia/Kolkata')::date;
+  pick record;
+  frag jsonb;
+  candidate record;
+  accords_text text;
+  desc_first text;
+  generated_pitch text;
+BEGIN
+  -- 1. Check if today's IST discovery is already saved & approved
+  SELECT d.fragrance_id, d.pitch, d.discovery_date, d.seller_name
+  INTO pick
+  FROM daily_discoveries d
+  WHERE d.status = 'approved'
+    AND d.discovery_date = today_ist
+  LIMIT 1;
+
+  -- 2. Otherwise auto-pick an underrated 4.1★+ in-stock gem not used in last 30 days & save to DB
+  IF pick IS NULL THEN
+    SELECT f.id, f.name, f.brand, f.rating_value, f.description, f.accords, f.primary_season, f.longevity
+    INTO candidate
+    FROM fragrances f
+    WHERE f.in_seller_stock = true
+      AND f.rating_value >= 4.1
+      AND f.rating_count BETWEEN 50 AND 2500
+      AND f.community_price > 0
+      AND NOT EXISTS (
+        SELECT 1
+        FROM daily_discoveries prev
+        WHERE prev.fragrance_id = f.id
+          AND prev.status = 'approved'
+          AND prev.discovery_date >= (today_ist - 30)
+      )
+    ORDER BY f.rating_value DESC, f.id
+    LIMIT 1;
+
+    IF candidate IS NOT NULL THEN
+      SELECT string_agg(COALESCE(elem->>'name', trim(both '"' from elem::text)), ', ')
+      INTO accords_text
+      FROM (
+        SELECT elem
+        FROM jsonb_array_elements(COALESCE(candidate.accords, '[]'::jsonb)) AS elem
+        LIMIT 3
+      ) a;
+
+      desc_first := NULLIF(trim(split_part(regexp_replace(COALESCE(candidate.description, ''), '\s+', ' ', 'g'), '.', 1)), '');
+      IF desc_first IS NOT NULL AND length(desc_first) >= 25 THEN
+        generated_pitch := CASE
+          WHEN length(desc_first) > 140 THEN left(desc_first, 137) || '...'
+          ELSE desc_first || '.'
+        END;
+      ELSE
+        generated_pitch := 'Underrated ' || to_char(candidate.rating_value, 'FM9.00') || '★ gem'
+          || CASE WHEN COALESCE(accords_text, '') <> '' THEN ' — ' || accords_text ELSE '' END
+          || CASE WHEN COALESCE(candidate.longevity, '') <> '' THEN ' • ' || candidate.longevity || ' longevity' ELSE '' END
+          || '.';
+      END IF;
+
+      INSERT INTO daily_discoveries (
+        discovery_date,
+        fragrance_id,
+        fragrance_name,
+        brand,
+        seller_name,
+        pitch,
+        rating_value,
+        status,
+        approved_at
+      )
+      VALUES (
+        today_ist,
+        candidate.id,
+        candidate.name,
+        COALESCE(candidate.brand, ''),
+        'Auto-Curated',
+        generated_pitch,
+        candidate.rating_value,
+        'approved',
+        now()
+      )
+      ON CONFLICT (discovery_date) WHERE status = 'approved' DO NOTHING;
+
+      SELECT d.fragrance_id, d.pitch, d.discovery_date, d.seller_name
+      INTO pick
+      FROM daily_discoveries d
+      WHERE d.status = 'approved'
+        AND d.discovery_date = today_ist
+      LIMIT 1;
+    END IF;
+  END IF;
+
+  IF pick IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT jsonb_build_object(
+    'id', f.id,
+    'name', f.name,
+    'brand', f.brand,
+    'rating_value', f.rating_value,
+    'rating_count', f.rating_count,
+    'collection', f.collection,
+    'concentration', f.concentration,
+    'primary_season', f.primary_season,
+    'day_night', f.day_night,
+    'longevity', f.longevity,
+    'sillage', f.sillage,
+    'gender', f.gender,
+    'dna_type', f.dna_type,
+    'dna_inspiration', f.dna_inspiration,
+    'accords', f.accords,
+    'top_notes', f.top_notes,
+    'middle_notes', f.middle_notes,
+    'base_notes', f.base_notes,
+    'in_seller_stock', f.in_seller_stock,
+    'community_price', f.community_price,
+    'has_decants', f.has_decants,
+    'lowest_decant_price', f.lowest_decant_price,
+    'community_sellers', f.community_sellers,
+    'community_decants', f.community_decants,
+    'best_bottle_seller', f.best_bottle_seller,
+    'best_decant_seller', f.best_decant_seller
+  )
+  INTO frag
+  FROM fragrances f
+  WHERE f.id = pick.fragrance_id;
+
+  IF frag IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'discovery_date', pick.discovery_date,
+    'pitch', pick.pitch,
+    'is_curated_pick', COALESCE(pick.seller_name, '') <> 'Auto-Curated',
+    'fragrance', frag
+  );
+END;
 $$;
