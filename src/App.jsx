@@ -405,7 +405,7 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
           
           {/* Logo & Platform Title */}
-          <div className="flex items-center gap-2 sm:gap-3 cursor-pointer min-w-0 shrink-0" onClick={resetAllFilters}>
+          <div className="flex items-center gap-1.5 sm:gap-3 cursor-pointer min-w-0 shrink-0" onClick={resetAllFilters}>
             <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-[#0B1223] shadow-xs border border-slate-200/80 dark:border-zinc-800 flex items-center justify-center overflow-hidden p-0 transition-transform hover:scale-105 shrink-0">
               <img 
                 src="/favicon.png" 
@@ -415,7 +415,7 @@ export default function App() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-heading font-bold text-base sm:text-lg tracking-tight text-slate-900 dark:text-white">
+                <span className="font-heading font-bold text-sm sm:text-lg tracking-tight text-slate-900 dark:text-white">
                   FragSeeker
                 </span>
                 <span className="hidden sm:inline text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 font-medium">
@@ -429,7 +429,7 @@ export default function App() {
           </div>
 
           {/* Right Action Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-3 shrink-0">
             
             {/* Decant Tray Cart Button */}
             <button
