@@ -451,7 +451,7 @@ END;
 $$;
 
 
--- 5. Build 200-Gem Open Leaderboard Pipeline: Least-clicked + All-weather preferred + >=3 sellers + >4.0★ + <₹4,500
+-- 5. Build 200-Gem Open Leaderboard Pipeline (single fast set-based CTE, < 1s)
 CREATE OR REPLACE FUNCTION seed_discovery_pipeline(p_days int DEFAULT 200)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -459,14 +459,9 @@ SECURITY DEFINER
 AS $$
 DECLARE
   today_ist date := (now() AT TIME ZONE 'Asia/Kolkata')::date;
-  d_offset int := 0;
-  inserted_count int := 0;
   existing_pending int := 0;
-  cand record;
-  accords_text text;
-  desc_first text;
-  generated_pitch text;
-  new_disc_id bigint;
+  needed int := 0;
+  inserted_count int := 0;
 BEGIN
   -- Move any pre-locked future auto-seeded dates back into the open voting leaderboard
   UPDATE daily_discoveries
@@ -481,15 +476,26 @@ BEGIN
   FROM daily_discoveries
   WHERE status = 'pending' AND discovery_date IS NULL;
 
-  FOR d_offset IN 1..GREATEST(0, p_days - existing_pending) LOOP
+  needed := GREATEST(0, p_days - existing_pending);
+  IF needed = 0 THEN
+    RETURN jsonb_build_object('seeded_candidates', 0, 'total_queue', existing_pending);
+  END IF;
+
+  WITH click_counts AS (
+    SELECT
+      lower(trim(COALESCE(w.liked_perfumes->0->>'perfume_name', w.liked_perfumes->0->>'fragrance_name', w.liked_perfumes->0->>'name', ''))) AS pname,
+      COUNT(*)::int AS clicks
+    FROM wardrobe_logs w
+    WHERE w.created_at >= now() - interval '30 days'
+      AND w.umbrella_title IN ('EVENT:card_click', 'EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click')
+    GROUP BY 1
+  ),
+  ranked AS (
     SELECT
       f.id,
       f.name,
-      f.brand,
+      COALESCE(f.brand, '') AS brand,
       f.rating_value,
-      f.description,
-      f.accords,
-      f.longevity,
       jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb))::int AS seller_cnt,
       COALESCE(c.clicks, 0)::int AS click_cnt,
       CASE
@@ -502,18 +508,21 @@ BEGIN
           )
         THEN 1
         ELSE 0
-      END AS is_all_weather
-    INTO cand
+      END AS is_all_weather,
+      COALESCE(
+        NULLIF(trim(split_part(regexp_replace(COALESCE(f.description, ''), '\s+', ' ', 'g'), '.', 1)), ''),
+        ''
+      ) AS desc_first,
+      (
+        SELECT string_agg(COALESCE(elem->>'name', trim(both '"' from elem::text)), ', ')
+        FROM (
+          SELECT elem
+          FROM jsonb_array_elements(COALESCE(f.accords, '[]'::jsonb)) AS elem
+          LIMIT 3
+        ) a
+      ) AS accords_text
     FROM fragrances f
-    LEFT JOIN (
-      SELECT
-        lower(trim(COALESCE(w.liked_perfumes->0->>'perfume_name', w.liked_perfumes->0->>'fragrance_name', w.liked_perfumes->0->>'name', ''))) AS pname,
-        COUNT(*)::int AS clicks
-      FROM wardrobe_logs w
-      WHERE w.created_at >= now() - interval '30 days'
-        AND w.umbrella_title IN ('EVENT:card_click', 'EVENT:whatsapp_click', 'EVENT:seller_click', 'EVENT:decant_click')
-      GROUP BY 1
-    ) c ON c.pname = lower(trim(f.name))
+    LEFT JOIN click_counts c ON c.pname = lower(trim(f.name))
     WHERE f.in_seller_stock = true
       AND f.rating_value > 4.0
       AND f.rating_count >= 30
@@ -527,33 +536,9 @@ BEGIN
           AND (prev.discovery_date IS NULL OR prev.discovery_date >= (today_ist - 200))
       )
     ORDER BY click_cnt ASC, is_all_weather DESC, seller_cnt DESC, f.rating_value DESC
-    LIMIT 1;
-
-    IF cand IS NULL THEN
-      EXIT;
-    END IF;
-
-    SELECT string_agg(COALESCE(elem->>'name', trim(both '"' from elem::text)), ', ')
-    INTO accords_text
-    FROM (
-      SELECT elem
-      FROM jsonb_array_elements(COALESCE(cand.accords, '[]'::jsonb)) AS elem
-      LIMIT 3
-    ) a;
-
-    desc_first := NULLIF(trim(split_part(regexp_replace(COALESCE(cand.description, ''), '\s+', ' ', 'g'), '.', 1)), '');
-    IF desc_first IS NOT NULL AND length(desc_first) >= 25 THEN
-      generated_pitch := CASE
-        WHEN length(desc_first) > 140 THEN left(desc_first, 137) || '...'
-        ELSE desc_first || '.'
-      END;
-    ELSE
-      generated_pitch := 'Carried by ' || cand.seller_cnt || ' sellers yet flying under the radar — '
-        || to_char(cand.rating_value, 'FM9.00') || '★'
-        || CASE WHEN COALESCE(accords_text, '') <> '' THEN ' (' || accords_text || ')' ELSE '' END
-        || '.';
-    END IF;
-
+    LIMIT needed
+  ),
+  inserted AS (
     INSERT INTO daily_discoveries (
       discovery_date,
       fragrance_id,
@@ -567,28 +552,35 @@ BEGIN
       seller_count,
       clicks_30d
     )
-    VALUES (
+    SELECT
       NULL,
-      cand.id,
-      cand.name,
-      COALESCE(cand.brand, ''),
+      r.id,
+      r.name,
+      r.brand,
       'FragSeeker',
-      generated_pitch,
-      cand.rating_value,
+      CASE
+        WHEN r.desc_first <> '' AND length(r.desc_first) >= 25 THEN
+          CASE WHEN length(r.desc_first) > 140 THEN left(r.desc_first, 137) || '...' ELSE r.desc_first || '.' END
+        ELSE
+          'Carried by ' || r.seller_cnt || ' sellers yet flying under the radar — '
+          || to_char(r.rating_value, 'FM9.00') || '★'
+          || CASE WHEN COALESCE(r.accords_text, '') <> '' THEN ' (' || r.accords_text || ')' ELSE '' END
+          || '.'
+      END,
+      r.rating_value,
       'pending',
       0.5,
-      cand.seller_cnt,
-      cand.click_cnt
-    )
-    RETURNING id INTO new_disc_id;
-
-    IF new_disc_id IS NOT NULL THEN
-      INSERT INTO discovery_votes (discovery_id, voter_name, vote_weight)
-      VALUES (new_disc_id, 'FragSeeker', 0.5)
-      ON CONFLICT (discovery_id, voter_name) DO NOTHING;
-      inserted_count := inserted_count + 1;
-    END IF;
-  END LOOP;
+      r.seller_cnt,
+      r.click_cnt
+    FROM ranked r
+    RETURNING id
+  ),
+  ins_votes AS (
+    INSERT INTO discovery_votes (discovery_id, voter_name, vote_weight)
+    SELECT id, 'FragSeeker', 0.5 FROM inserted
+    ON CONFLICT (discovery_id, voter_name) DO NOTHING
+  )
+  SELECT COUNT(*)::int INTO inserted_count FROM inserted;
 
   RETURN jsonb_build_object('seeded_candidates', inserted_count, 'total_queue', existing_pending + inserted_count);
 END;
