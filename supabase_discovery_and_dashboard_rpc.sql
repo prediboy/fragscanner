@@ -284,77 +284,48 @@ BEGIN
     AND d.discovery_date = today_ist
   LIMIT 1;
 
-  -- 2. Otherwise auto-pick an underrated 4.1★+ in-stock gem not used in last 30 days & save to DB
+  -- 2. Otherwise promote #1 from the open leaderboard (highest votes, then least-clicked/most-sellers)
   IF pick IS NULL THEN
-    SELECT f.id, f.name, f.brand, f.rating_value, f.description, f.accords, f.primary_season, f.longevity
-    INTO candidate
-    FROM fragrances f
-    WHERE f.in_seller_stock = true
-      AND f.rating_value >= 4.1
-      AND f.rating_count BETWEEN 50 AND 2500
-      AND f.community_price > 0
-      AND NOT EXISTS (
-        SELECT 1
-        FROM daily_discoveries prev
-        WHERE prev.fragrance_id = f.id
-          AND prev.status = 'approved'
-          AND prev.discovery_date >= (today_ist - 30)
-      )
-    ORDER BY f.rating_value DESC, f.id
-    LIMIT 1;
-
-    IF candidate IS NOT NULL THEN
-      SELECT string_agg(COALESCE(elem->>'name', trim(both '"' from elem::text)), ', ')
-      INTO accords_text
-      FROM (
-        SELECT elem
-        FROM jsonb_array_elements(COALESCE(candidate.accords, '[]'::jsonb)) AS elem
-        LIMIT 3
-      ) a;
-
-      desc_first := NULLIF(trim(split_part(regexp_replace(COALESCE(candidate.description, ''), '\s+', ' ', 'g'), '.', 1)), '');
-      IF desc_first IS NOT NULL AND length(desc_first) >= 25 THEN
-        generated_pitch := CASE
-          WHEN length(desc_first) > 140 THEN left(desc_first, 137) || '...'
-          ELSE desc_first || '.'
-        END;
-      ELSE
-        generated_pitch := 'Underrated ' || to_char(candidate.rating_value, 'FM9.00') || '★ gem'
-          || CASE WHEN COALESCE(accords_text, '') <> '' THEN ' — ' || accords_text ELSE '' END
-          || CASE WHEN COALESCE(candidate.longevity, '') <> '' THEN ' • ' || candidate.longevity || ' longevity' ELSE '' END
-          || '.';
-      END IF;
-
-      INSERT INTO daily_discoveries (
-        discovery_date,
-        fragrance_id,
-        fragrance_name,
-        brand,
-        seller_name,
-        pitch,
-        rating_value,
-        status,
-        approved_at
-      )
-      VALUES (
-        today_ist,
-        candidate.id,
-        candidate.name,
-        COALESCE(candidate.brand, ''),
-        'Auto-Curated',
-        generated_pitch,
-        candidate.rating_value,
-        'approved',
-        now()
-      )
-      ON CONFLICT (discovery_date) WHERE status = 'approved' DO NOTHING;
-
-      SELECT d.fragrance_id, d.pitch, d.discovery_date, d.seller_name
-      INTO pick
+    UPDATE daily_discoveries
+    SET status = 'approved',
+        discovery_date = today_ist,
+        approved_at = now()
+    WHERE id = (
+      SELECT d.id
       FROM daily_discoveries d
-      WHERE d.status = 'approved'
-        AND d.discovery_date = today_ist
-      LIMIT 1;
+      WHERE d.status = 'pending'
+        AND d.discovery_date IS NULL
+      ORDER BY d.votes_count DESC, d.clicks_30d ASC, d.seller_count DESC, d.rating_value DESC NULLS LAST, d.created_at ASC
+      LIMIT 1
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM daily_discoveries ex
+      WHERE ex.status = 'approved' AND ex.discovery_date = today_ist
+    )
+    RETURNING fragrance_id, pitch, discovery_date, seller_name
+    INTO pick;
+
+    -- 3. If leaderboard was empty, seed 20 candidates and promote #1
+    IF pick IS NULL THEN
+      PERFORM seed_discovery_pipeline(20);
+      UPDATE daily_discoveries
+      SET status = 'approved',
+          discovery_date = today_ist,
+          approved_at = now()
+      WHERE id = (
+        SELECT d.id
+        FROM daily_discoveries d
+        WHERE d.status = 'pending'
+          AND d.discovery_date IS NULL
+        ORDER BY d.votes_count DESC, d.clicks_30d ASC, d.seller_count DESC, d.rating_value DESC NULLS LAST, d.created_at ASC
+        LIMIT 1
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM daily_discoveries ex
+        WHERE ex.status = 'approved' AND ex.discovery_date = today_ist
+      )
+      RETURNING fragrance_id, pitch, discovery_date, seller_name
+      INTO pick;
     END IF;
   END IF;
 
@@ -457,7 +428,7 @@ END;
 $$;
 
 
--- 5. Build 20-Day Pipeline: Unclicked (30d) + Most Sellers + 4.0★+ (FragSeeker editorial vote)
+-- 5. Build Open Leaderboard Pipeline: Least-clicked + All-weather preferred + Most sellers + 4.0★+
 CREATE OR REPLACE FUNCTION seed_discovery_pipeline(p_days int DEFAULT 20)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -465,27 +436,29 @@ SECURITY DEFINER
 AS $$
 DECLARE
   today_ist date := (now() AT TIME ZONE 'Asia/Kolkata')::date;
-  target_date date;
   d_offset int := 0;
   inserted_count int := 0;
+  existing_pending int := 0;
   cand record;
   accords_text text;
   desc_first text;
   generated_pitch text;
   new_disc_id bigint;
 BEGIN
-  FOR d_offset IN 0..(p_days - 1) LOOP
-    target_date := today_ist + d_offset;
+  -- Move any pre-locked future auto-seeded dates back into the open voting leaderboard
+  UPDATE daily_discoveries
+  SET status = 'pending',
+      discovery_date = NULL,
+      approved_at = NULL
+  WHERE discovery_date > today_ist
+    AND seller_name = 'FragSeeker'
+    AND status = 'approved';
 
-    -- Skip days that already have an approved discovery
-    IF EXISTS (
-      SELECT 1 FROM daily_discoveries
-      WHERE discovery_date = target_date AND status = 'approved'
-    ) THEN
-      CONTINUE;
-    END IF;
+  SELECT COUNT(*)::int INTO existing_pending
+  FROM daily_discoveries
+  WHERE status = 'pending' AND discovery_date IS NULL;
 
-    -- Pick least-clicked, preferring all-weather scents, most sellers, 4.0★+ not used in last 30 days
+  FOR d_offset IN 1..GREATEST(0, p_days - existing_pending) LOOP
     SELECT
       f.id,
       f.name,
@@ -566,26 +539,23 @@ BEGIN
       pitch,
       rating_value,
       status,
-      approved_at,
       votes_count,
       seller_count,
       clicks_30d
     )
     VALUES (
-      target_date,
+      NULL,
       cand.id,
       cand.name,
       COALESCE(cand.brand, ''),
       'FragSeeker',
       generated_pitch,
       cand.rating_value,
-      'approved',
-      now(),
+      'pending',
       2,
       cand.seller_cnt,
       cand.click_cnt
     )
-    ON CONFLICT (discovery_date) WHERE status = 'approved' DO NOTHING
     RETURNING id INTO new_disc_id;
 
     IF new_disc_id IS NOT NULL THEN
@@ -596,6 +566,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  RETURN jsonb_build_object('seeded_days', inserted_count, 'start_date_ist', today_ist);
+  RETURN jsonb_build_object('seeded_candidates', inserted_count, 'total_queue', existing_pending + inserted_count);
 END;
 $$;
