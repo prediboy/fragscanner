@@ -485,7 +485,7 @@ BEGIN
       CONTINUE;
     END IF;
 
-    -- Pick highest-seller, least-clicked (unclicked) 4.0★+ in-stock fragrance not used in last 30 days
+    -- Pick least-clicked, preferring all-weather scents, most sellers, 4.0★+ not used in last 30 days
     SELECT
       f.id,
       f.name,
@@ -495,7 +495,18 @@ BEGIN
       f.accords,
       f.longevity,
       jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb))::int AS seller_cnt,
-      COALESCE(c.clicks, 0)::int AS click_cnt
+      COALESCE(c.clicks, 0)::int AS click_cnt,
+      CASE
+        WHEN COALESCE(f.primary_season, '') ILIKE '%all%'
+          OR (
+            COALESCE((f.seasons->>'spring')::numeric, 0) >= 15
+            AND COALESCE((f.seasons->>'summer')::numeric, 0) >= 15
+            AND COALESCE((f.seasons->>'fall')::numeric, 0) >= 15
+            AND COALESCE((f.seasons->>'winter')::numeric, 0) >= 10
+          )
+        THEN 1
+        ELSE 0
+      END AS is_all_weather
     INTO cand
     FROM fragrances f
     LEFT JOIN (
@@ -518,7 +529,7 @@ BEGIN
           AND prev.status IN ('approved', 'pending')
           AND (prev.discovery_date IS NULL OR prev.discovery_date >= (today_ist - 30))
       )
-    ORDER BY click_cnt ASC, seller_cnt DESC, f.rating_value DESC
+    ORDER BY click_cnt ASC, is_all_weather DESC, seller_cnt DESC, f.rating_value DESC
     LIMIT 1;
 
     IF cand IS NULL THEN
