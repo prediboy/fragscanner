@@ -507,7 +507,7 @@ BEGIN
       AND f.rating_value >= 4.0
       AND f.rating_count >= 30
       AND f.community_price > 0
-      AND jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb)) >= 2
+      AND jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb)) >= 3
       AND NOT EXISTS (
         SELECT 1 FROM daily_discoveries prev
         WHERE prev.fragrance_id = f.id
@@ -580,4 +580,32 @@ BEGIN
 
   RETURN jsonb_build_object('seeded_candidates', inserted_count, 'total_queue', existing_pending + inserted_count);
 END;
+$$;
+
+
+-- 6. Ultra-slim candidate search RPC (< 1 KB egress): 4.0★+ in-stock scents carried by at least 3 sellers
+CREATE OR REPLACE FUNCTION search_discovery_candidates(p_query text)
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT COALESCE(jsonb_agg(row_to_json(t)), '[]'::jsonb)
+  FROM (
+    SELECT
+      f.id,
+      f.name,
+      f.brand,
+      f.rating_value,
+      jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb))::int AS seller_count
+    FROM fragrances f
+    WHERE f.in_seller_stock = true
+      AND f.rating_value >= 4.0
+      AND jsonb_array_length(COALESCE(f.community_sellers, '[]'::jsonb)) >= 3
+      AND (
+        f.name ILIKE '%' || trim(p_query) || '%'
+        OR f.brand ILIKE '%' || trim(p_query) || '%'
+      )
+    ORDER BY f.rating_value DESC, seller_count DESC
+    LIMIT 8
+  ) t;
 $$;
