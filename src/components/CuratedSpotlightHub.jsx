@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { TrendingDown, Sparkles, ArrowRight, FlaskConical, Flame } from 'lucide-react';
+import { TrendingDown, Sparkles, ArrowRight, FlaskConical, Flame, Star } from 'lucide-react';
 import PowerFragranceCard from './PowerFragranceCard';
 
 export default function CuratedSpotlightHub({
@@ -8,6 +8,7 @@ export default function CuratedSpotlightHub({
   priceDrops = [],
   newArrivals: customNewArrivals = [],
   preferred: customPreferred = [],
+  dailyDiscovery = null,
   totalDecantsCount = 1783,
   totalDropsCount,
   totalNewArrivalsCount,
@@ -105,6 +106,71 @@ export default function CuratedSpotlightHub({
 
   return (
     <div className="space-y-8 animate-in fade-in duration-200 w-full max-w-full min-w-0">
+
+      {/* SCENT DISCOVERY OF THE DAY */}
+      {dailyDiscovery?.fragrance && (
+        <section className="rounded-2xl border border-amber-300/70 dark:border-amber-700/40 bg-gradient-to-br from-amber-50/90 via-white to-orange-50/50 dark:from-amber-950/25 dark:via-[#12141C] dark:to-[#12141C] p-3.5 sm:p-4 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              {dailyDiscovery.fragrance.image_url && (
+                <img
+                  src={dailyDiscovery.fragrance.image_url}
+                  alt={dailyDiscovery.fragrance.name}
+                  className="w-14 h-16 sm:w-16 sm:h-20 object-contain rounded-xl bg-white p-1 border border-amber-200/70 dark:border-zinc-800 shrink-0"
+                />
+              )}
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white">
+                    <Sparkles className="w-3 h-3" />
+                    Scent Discovery of the Day
+                  </span>
+                  {dailyDiscovery.fragrance.rating_value && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-amber-700 dark:text-amber-400">
+                      <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                      {dailyDiscovery.fragrance.rating_value}
+                    </span>
+                  )}
+                </div>
+                <div className="font-heading font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
+                  {dailyDiscovery.fragrance.name}
+                  {dailyDiscovery.fragrance.brand && (
+                    <span className="text-xs font-normal text-slate-500 dark:text-zinc-400 ml-1.5">
+                      by {dailyDiscovery.fragrance.brand}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed">
+                  “{dailyDiscovery.pitch}”
+                  {dailyDiscovery.sellerName && (
+                    <span className="text-[11px] font-mono text-amber-700 dark:text-amber-400 ml-1.5 font-semibold">
+                      — {dailyDiscovery.sellerName}
+                    </span>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-amber-200/60 dark:border-zinc-800">
+              {Number(dailyDiscovery.fragrance.community_price) > 0 && (
+                <div className="text-left sm:text-right">
+                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">Best Price</div>
+                  <div className="text-base font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                    ₹{Number(dailyDiscovery.fragrance.community_price).toLocaleString()}
+                  </div>
+                </div>
+              )}
+              <button
+                onClick={() => onSelectFragrance && onSelectFragrance(dailyDiscovery.fragrance)}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-600 text-white dark:text-slate-950 text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <span>Explore Gem</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
       
       {/* CASE 1: ONLY DECANT IS SELECTED -> MOST POPULAR DECANTS */}
       {isDecantMode ? (

@@ -766,3 +766,85 @@ export async function fetchMostPopularDecants(limit = 16) {
     return [];
   }
 }
+
+let cachedDailyDiscovery = null;
+let lastDiscoveryFetch = 0;
+
+/**
+ * Fetch Scent Discovery of the Day:
+ * 1) Checks approved `daily_discoveries` for today (UTC/local date)
+ * 2) Falls back deterministically to an underrated in-stock 4.1★+ gem (50..2500 ratings)
+ */
+export async function fetchDailyDiscovery() {
+  const now = Date.now();
+  if (cachedDailyDiscovery && (now - lastDiscoveryFetch) < 120000) {
+    return cachedDailyDiscovery;
+  }
+  if (!supabase) return null;
+
+  try {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const { data: scheduled, error: discErr } = await supabase
+      .from('daily_discoveries')
+      .select('fragrance_id, seller_name, pitch, discovery_date')
+      .eq('status', 'approved')
+      .lte('discovery_date', todayStr)
+      .order('discovery_date', { ascending: false })
+      .limit(1);
+
+    if (!discErr && scheduled && scheduled.length > 0) {
+      const pick = scheduled[0];
+      const { data: frag } = await supabase
+        .from('fragrances')
+        .select(FRAGRANCE_SELECT_FIELDS)
+        .eq('id', pick.fragrance_id)
+        .maybeSingle();
+
+      if (frag && (frag.in_seller_stock || frag.has_decants)) {
+        const result = {
+          fragrance: frag,
+          sellerName: pick.seller_name,
+          pitch: pick.pitch,
+          isCuratedPick: true
+        };
+        cachedDailyDiscovery = result;
+        lastDiscoveryFetch = now;
+        return result;
+      }
+    }
+
+    // Deterministic daily underrated fallback (4.1★+, 50..2500 ratings, in stock)
+    const { data: pool, error: poolErr } = await supabase
+      .from('fragrances')
+      .select(FRAGRANCE_SELECT_FIELDS)
+      .eq('in_seller_stock', true)
+      .gte('rating_value', 4.1)
+      .gte('rating_count', 50)
+      .lte('rating_count', 2500)
+      .gt('community_price', 0)
+      .order('rating_value', { ascending: false })
+      .limit(30);
+
+    if (!poolErr && pool && pool.length > 0) {
+      const dayIndex = Math.floor(Date.now() / 86400000) % pool.length;
+      const frag = pool[dayIndex];
+      const topAccords = (frag.accords || []).slice(0, 3).map(a => a.name || a).filter(Boolean).join(', ');
+      const result = {
+        fragrance: frag,
+        sellerName: frag.best_bottle_seller || frag.community_sellers?.[0]?.seller_name || 'Community Pick',
+        pitch: topAccords
+          ? `Rated ${frag.rating_value}★ on Fragrantica — ${topAccords} gem flying under the radar.`
+          : `Rated ${frag.rating_value}★ on Fragrantica — underrated community bottle in stock.`,
+        isCuratedPick: false
+      };
+      cachedDailyDiscovery = result;
+      lastDiscoveryFetch = now;
+      return result;
+    }
+
+    return null;
+  } catch (err) {
+    console.warn('[FragSeeker] fetchDailyDiscovery error:', err);
+    return null;
+  }
+}

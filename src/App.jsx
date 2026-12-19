@@ -11,7 +11,7 @@ import AiConciergeModal from './components/AiConciergeModal';
 import CuratedSpotlightHub from './components/CuratedSpotlightHub';
 import PaginationControls from './components/PaginationControls';
 import DecantCartDrawer from './components/DecantCartDrawer';
-import { fetchInventoryPage, fetchFragranceDetail, fetchCatalogBrands, fetchInventoryCounts, fetchSyncMetadata, fetchMostPreferredFragrances, fetchMostPopularDecants } from './services/inventoryApi.js';
+import { fetchInventoryPage, fetchFragranceDetail, fetchCatalogBrands, fetchInventoryCounts, fetchSyncMetadata, fetchMostPreferredFragrances, fetchMostPopularDecants, fetchDailyDiscovery } from './services/inventoryApi.js';
 import { logSearchQuery, logSessionVisit, logFragranceCardClick, logFilterApplied, logDecantTrayBuild } from './lib/supabaseTelemetry';
 import { Analytics } from '@vercel/analytics/react';
 import { Sparkles, Moon, Sun, ShieldCheck, Database, RefreshCw, Loader2, Search, TrendingDown, Flame, ShoppingBag } from 'lucide-react';
@@ -184,6 +184,7 @@ export default function App() {
   const [spotlightDrops, setSpotlightDrops] = useState([]);
   const [spotlightNew, setSpotlightNew] = useState([]);
   const [spotlightPreferred, setSpotlightPreferred] = useState([]);
+  const [dailyDiscovery, setDailyDiscovery] = useState(null);
 
   // Live brand list loaded directly from Supabase DB, pre-sorted A-Z
   const [brandsList, setBrandsList] = useState([]);
@@ -262,6 +263,12 @@ export default function App() {
         setSpotlightPreferred(res || []);
       })
       .catch(e => console.warn('Spotlight preferred error:', e));
+
+    fetchDailyDiscovery()
+      .then(res => {
+        if (res) setDailyDiscovery(res);
+      })
+      .catch(e => console.warn('Daily discovery error:', e));
   }, []);
 
   // Compute live seller inventory count list from Supabase sync metadata
@@ -531,6 +538,7 @@ export default function App() {
                 priceDrops={spotlightDrops}
                 newArrivals={spotlightNew}
                 preferred={spotlightPreferred}
+                dailyDiscovery={dailyDiscovery}
                 totalDropsCount={catalogCounts.drops || 23}
                 totalNewArrivalsCount={catalogCounts.newArrivals || 17}
                 catalogCount={catalogCounts.inStock || 965}
