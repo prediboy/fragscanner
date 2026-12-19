@@ -123,7 +123,7 @@ export default function CuratedSpotlightHub({
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white">
                     <Sparkles className="w-3 h-3" />
-                    Scent Discovery of the Day
+                    Underrated Discovery
                   </span>
                   {dailyDiscovery.fragrance.rating_value && (
                     <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-amber-700 dark:text-amber-400">
