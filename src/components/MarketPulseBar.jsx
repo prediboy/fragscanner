@@ -144,93 +144,98 @@ export default function MarketPulseBar({
 
       </div>
 
-      {/* Unified Minimal Segmented Filter Bar: Show Full Bottles and Testers (Default), Show Decants Only (Switch), Price Drop, New Arrivals */}
-      <div className="bg-slate-100 dark:bg-[#12141C] p-1 rounded-2xl border border-slate-200/80 dark:border-[#232738] flex items-center gap-1 overflow-x-auto hide-scrollbar text-xs font-mono shadow-2xs w-full max-w-full">
+      {/* Unified Minimal Segmented Filter Bar: 2-row responsive on mobile, single-row Pattern 1 on sm+ */}
+      <div className="bg-slate-100 dark:bg-[#12141C] p-1.5 sm:p-1 rounded-2xl border border-slate-200/80 dark:border-[#232738] flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-1 sm:overflow-x-auto hide-scrollbar text-xs font-mono shadow-2xs w-full max-w-full">
         
-        {/* 1. Show Full Bottles and Testers (DEFAULT SELECTED) */}
-        <button
-          onClick={() => {
-            if (isDecantMode) {
-              setSearchQuery('');
-              setFilterState(prev => ({
-                ...prev,
-                formats: ['retail', 'tester'],
-                decantSizes: [],
-                dealsOnly: null,
-                selectedSeller: 'all',
-                selectedBrand: 'all',
-                maxBudget: 15000,
-                selectedDna: null,
-                selectedVibe: null
-              }));
-              setQuickFilterTab('all');
-            } else {
-              onResetFilters();
-            }
-          }}
-          className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
-            isCuratedActive && !isDecantMode
-              ? 'bg-emerald-700 text-white font-bold shadow-2xs'
-              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
-          }`}
-        >
-          <Sparkles className="w-3.5 h-3.5 opacity-90" />
-          <span>Show Full Bottles and Testers</span>
-        </button>
+        {/* Segmented Format Switch: 50/50 grid on mobile, inline on sm+ */}
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-1 w-full sm:w-auto shrink-0">
+          {/* 1. Show Full Bottles and Testers (DEFAULT SELECTED) */}
+          <button
+            onClick={() => {
+              if (isDecantMode) {
+                setSearchQuery('');
+                setFilterState(prev => ({
+                  ...prev,
+                  formats: ['retail', 'tester'],
+                  decantSizes: [],
+                  dealsOnly: null,
+                  selectedSeller: 'all',
+                  selectedBrand: 'all',
+                  maxBudget: 15000,
+                  selectedDna: null,
+                  selectedVibe: null
+                }));
+                setQuickFilterTab('all');
+              } else {
+                onResetFilters();
+              }
+            }}
+            className={`px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center justify-center gap-1.5 font-medium cursor-pointer ${
+              isCuratedActive && !isDecantMode
+                ? 'bg-emerald-700 text-white font-bold shadow-2xs'
+                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 opacity-90 shrink-0" />
+            <span className="sm:hidden">Bottles & Testers</span>
+            <span className="hidden sm:inline">Show Full Bottles and Testers</span>
+          </button>
 
-        {/* 2. Show Decants Only (MODE SWITCH) */}
-        <button
-          onClick={() => {
-            if (isDecantMode) {
-              setFilterState(prev => ({
-                ...prev,
-                formats: ['retail', 'tester'],
-                decantSizes: [],
-                dealsOnly: null
-              }));
-              setQuickFilterTab('all');
-            } else {
-              setFilterState(prev => ({
-                ...prev,
-                formats: ['decant'],
-                decantSizes: ['8ml', '10ml'],
-                dealsOnly: null
-              }));
-              setQuickFilterTab('decants');
-            }
-          }}
-          className={`px-3.5 py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 font-medium cursor-pointer ${
-            isDecantMode
-              ? 'bg-sky-700 text-white font-bold shadow-2xs'
-              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
-          }`}
-          title={isDecantMode ? 'Decants mode is ON. Click to switch to Full Bottles' : 'Click to switch to Decants mode'}
-        >
-          <FlaskConical className="w-3.5 h-3.5" />
-          <span>Decants ({counts.decants || 1783})</span>
-          {isDecantMode && (
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 ml-0.5 animate-pulse" />
-          )}
-        </button>
+          {/* 2. Show Decants Only (MODE SWITCH) */}
+          <button
+            onClick={() => {
+              if (isDecantMode) {
+                setFilterState(prev => ({
+                  ...prev,
+                  formats: ['retail', 'tester'],
+                  decantSizes: [],
+                  dealsOnly: null
+                }));
+                setQuickFilterTab('all');
+              } else {
+                setFilterState(prev => ({
+                  ...prev,
+                  formats: ['decant'],
+                  decantSizes: ['8ml', '10ml'],
+                  dealsOnly: null
+                }));
+                setQuickFilterTab('decants');
+              }
+            }}
+            className={`px-2.5 sm:px-3.5 py-2 sm:py-1.5 rounded-xl whitespace-nowrap transition-all shrink-0 flex items-center justify-center gap-1.5 font-medium cursor-pointer ${
+              isDecantMode
+                ? 'bg-sky-700 text-white font-bold shadow-2xs'
+                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-200/50 dark:hover:bg-[#181B26]'
+            }`}
+            title={isDecantMode ? 'Decants mode is ON. Click to switch to Full Bottles' : 'Click to switch to Decants mode'}
+          >
+            <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+            <span>Decants ({counts.decants || 1783})</span>
+            {isDecantMode && (
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 ml-0.5 animate-pulse" />
+            )}
+          </button>
+        </div>
 
         <span className="hidden sm:inline-block h-5 w-px bg-slate-200 dark:bg-[#262B3D] mx-0.5 shrink-0" />
 
         {/* Thin Filter Strip: All | Price Drop | New Arrivals */}
-        <button
-          onClick={() => {
-            setQuickFilterTab(isDecantMode ? 'decants' : 'all');
-            setFilterState(prev => ({ ...prev, dealsOnly: null }));
-          }}
-          className={`px-3 py-1.5 rounded-full whitespace-nowrap transition-all shrink-0 text-xs font-medium cursor-pointer ${
-            !dealsOnly
-              ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950 font-bold shadow-2xs'
-              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 border border-slate-200 dark:border-[#262B3D]'
-          }`}
-        >
-          All
-        </button>
+        <div className="flex items-center gap-1.5 sm:gap-1 flex-wrap sm:flex-nowrap w-full sm:w-auto pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-200/70 dark:border-[#232738]">
+          <button
+            onClick={() => {
+              setQuickFilterTab(isDecantMode ? 'decants' : 'all');
+              setFilterState(prev => ({ ...prev, dealsOnly: null }));
+            }}
+            className={`px-3 py-1.5 rounded-full whitespace-nowrap transition-all shrink-0 text-xs font-medium cursor-pointer ${
+              !dealsOnly
+                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950 font-bold shadow-2xs'
+                : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 border border-slate-200 dark:border-[#262B3D]'
+            }`}
+          >
+            All
+          </button>
 
-        {/* 3. Price Drop (Context-Aware: Bottles or 8/10ml Decants /ml) */}
+          {/* 3. Price Drop (Context-Aware: Bottles or 8/10ml Decants /ml) */}
           <button
             onClick={() => {
               if (dealsOnly === 'drops') {
@@ -252,7 +257,7 @@ export default function MarketPulseBar({
             <span>{isDecantMode ? 'Decant Drops (/ml)' : `Price Drop (${counts.drops ?? 0})`}</span>
           </button>
 
-        {/* 4. New Arrivals (Context-Aware: Bottles or Decants) */}
+          {/* 4. New Arrivals (Context-Aware: Bottles or Decants) */}
           <button
             onClick={() => {
               if (dealsOnly === 'new') {
@@ -273,6 +278,7 @@ export default function MarketPulseBar({
             <Sparkles className="w-3.5 h-3.5" />
             <span>{isDecantMode ? 'New Decants' : `New Arrivals (${counts.newArrivals ?? 0})`}</span>
           </button>
+        </div>
       </div>
 
       {/* Immediate Decant Size Choice Bar (Appears whenever Show Decants Only switch is ON) */}
@@ -295,10 +301,10 @@ export default function MarketPulseBar({
           <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
             <button
               onClick={() => setFilterState(prev => ({ ...prev, decantSizes: [] }))}
-              className={`px-3 py-1 rounded-xl text-xs font-mono font-medium transition-all cursor-pointer ${
+              className={`px-3 py-2 sm:py-1 rounded-xl text-xs font-mono font-medium transition-all cursor-pointer border ${
                 !decantSizes || decantSizes.length === 0
-                  ? 'bg-sky-700 text-white shadow-2xs font-bold'
-                  : 'bg-white dark:bg-[#181B26] text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-[#262B3D] hover:border-sky-400'
+                  ? 'bg-sky-700 text-white border-sky-700 shadow-2xs font-bold'
+                  : 'bg-white dark:bg-[#181B26] text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-[#262B3D] hover:border-sky-400'
               }`}
             >
               All Sizes
@@ -317,10 +323,10 @@ export default function MarketPulseBar({
                       return { ...prev, decantSizes: next };
                     });
                   }}
-                  className={`px-2.5 py-1 rounded-xl text-xs font-mono font-medium transition-all cursor-pointer ${
+                  className={`px-3 sm:px-2.5 py-2 sm:py-1 rounded-xl text-xs font-mono font-medium transition-all cursor-pointer border ${
                     isSelected
-                      ? 'bg-sky-700 text-white shadow-2xs font-bold'
-                      : 'bg-white dark:bg-[#181B26] text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-[#262B3D] hover:border-sky-400'
+                      ? 'bg-sky-700 text-white border-sky-700 shadow-2xs font-bold'
+                      : 'bg-white dark:bg-[#181B26] text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-[#262B3D] hover:border-sky-400'
                   }`}
                 >
                   {sz}
