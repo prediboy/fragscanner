@@ -322,9 +322,9 @@ BEGIN
     RETURNING fragrance_id, pitch, discovery_date, seller_name
     INTO pick;
 
-  -- 3. If leaderboard was empty, seed 200 candidates and promote #1
+    -- 3. If leaderboard was empty, seed 300 candidates and promote #1
     IF pick IS NULL THEN
-      PERFORM seed_discovery_pipeline(200);
+      PERFORM seed_discovery_pipeline(300);
       UPDATE daily_discoveries
       SET status = 'approved',
           discovery_date = today_ist,
@@ -451,8 +451,8 @@ END;
 $$;
 
 
--- 5. Build 200-Gem Open Leaderboard Pipeline (single fast set-based CTE, < 1s)
-CREATE OR REPLACE FUNCTION seed_discovery_pipeline(p_days int DEFAULT 200)
+-- 5. Build 300-Gem Open Leaderboard Pipeline (single fast set-based CTE, < 1s)
+CREATE OR REPLACE FUNCTION seed_discovery_pipeline(p_days int DEFAULT 300)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
